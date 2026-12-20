@@ -8,7 +8,7 @@ import fakeredis
 import pytest
 import uvicorn
 
-from alvo.app import Falhas, criar_app
+from target_site.app import Faults, create_app
 
 
 @pytest.fixture
@@ -19,17 +19,17 @@ async def redis():
 
 
 @contextmanager
-def site_alvo(quantidade: int, falhas: Falhas | None = None, semente: int = 7):
-    """Sobe o site-alvo numa porta livre e devolve (url base, app)."""
-    app = criar_app(quantidade=quantidade, semente=semente, falhas=falhas or Falhas())
-    servidor = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
-    thread = threading.Thread(target=servidor.run, daemon=True)
+def target_site(count: int, faults: Faults | None = None, seed: int = 7):
+    """Starts the target site on a free port and yields (base url, app)."""
+    app = create_app(count=count, seed=seed, faults=faults or Faults())
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
+    thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
-    while not servidor.started:
+    while not server.started:
         time.sleep(0.02)
-    porta = servidor.servers[0].sockets[0].getsockname()[1]
+    port = server.servers[0].sockets[0].getsockname()[1]
     try:
-        yield f"http://127.0.0.1:{porta}", app
+        yield f"http://127.0.0.1:{port}", app
     finally:
-        servidor.should_exit = True
+        server.should_exit = True
         thread.join(timeout=5)

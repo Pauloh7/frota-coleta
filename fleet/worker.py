@@ -1,0 +1,189 @@
+"""Worker: claims a task, downloads it, reads it, publishes the next tasks and decides the outcome.
+
+Outcomes of a task:
+- done: the page was read in full;
+- retried: a failure that may pass (network, 5xx, incomplete page, block page), with
+  exponential backoff and jitter, up to `max_attempts`;
+- deferred: the site asked us to slow down (429). The whole fleet pauses the domain and
+  doubles the interval (see pacing.py); the task comes back later without using up an
+  attempt, up to `max_deferrals`;
+- dead: a failure that trying again does not fix (unknown layout, a page that contradicts
+  itself, a 404 for something the listing showed), or attempts used up. It is recorded with
+  its reason and prevents an `ok` verdict.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import random
+import socket
+import time
+
+from redis.asyncio import Redis
+
+from . import metrics, state
+from .config import Config
+from .fetcher import Fetcher, Response
+from .pacing import current_interval, domain, record_429, record_ok, wait_turn
+from .queue import Claim, Queue
+from .sources import SOURCES
+from .sources.base import ReadError
+from .tasks import Task
+
+log = logging.getLogger("fleet.worker")
+
+
+class Failure(Exception):
+    def __init__(self, cls: str, detail: str, transient: bool, min_wait_s: float = 0.0, deferral: bool = False):
+        super().__init__(f"{cls}: {detail}")
+        self.cls = cls
+        self.detail = detail
+        self.transient = transient
+        self.min_wait_s = min_wait_s
+        self.deferral = deferral  # the site's failure (429), not the task's
+
+
+def _retry_after(response: Response) -> float | None:
+    """Seconds from Retry-After, or None if the site did not send it (or sent an HTTP date)."""
+    value = response.headers.get("retry-after", "")
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        return None
+
+
+def _classify_status(response: Response) -> str:
+    if response.status is None:
+        return "network"
+    if response.status == 200:
+        return "ok"
+    if response.status == 429:
+        return "429"
+    if 500 <= response.status <= 599:
+        return "5xx"
+    if response.status == 404:
+        return "404"
+    return "other"
+
+
+class Worker:
+    def __init__(self, redis: Redis, queue: Queue, fetcher: Fetcher, config: Config):
+        self.r = redis
+        self.queue = queue
+        self.fetcher = fetcher
+        self.config = config
+
+    def _backoff(self, attempts: int) -> float:
+        base = min(self.config.backoff_max_s, self.config.backoff_base_s * 2**attempts)
+        return base * (0.5 + random.random())
+
+    async def _fetch(self, url: str) -> Response:
+        dom = domain(url)
+        c = self.config
+        waited = await wait_turn(self.r, dom, c.domain_interval_ms)
+        metrics.PACING_WAIT.labels(dom).observe(waited)
+        start = time.perf_counter()
+        response = await self.fetcher.fetch(url)
+        metrics.LATENCY.labels(dom).observe(time.perf_counter() - start)
+        result = _classify_status(response)
+        metrics.REQUESTS.labels(dom, result).inc()
+
+        if result == "ok":
+            metrics.INTERVAL.labels(dom).set(await record_ok(self.r, dom, c.domain_interval_ms) / 1000)
+            return response
+        if result == "network":
+            raise Failure("Network", response.network_error or "no response", transient=True)
+        if result == "429":
+            given = _retry_after(response)
+            pause = await record_429(
+                self.r, dom, given, c.domain_interval_ms, c.max_interval_ms, c.pause_429_s, c.max_pause_429_s
+            )
+            metrics.INTERVAL.labels(dom).set(await current_interval(self.r, dom, c.domain_interval_ms) / 1000)
+            origin = "Retry-After" if given is not None else "no Retry-After, pause"
+            raise Failure("RateLimit429", f"{origin} {pause:g}s", transient=True, min_wait_s=pause, deferral=True)
+        if result == "5xx":
+            raise Failure("Server5xx", f"status {response.status}", transient=True)
+        # A 404 for a URL that came from the listing itself does not prove the item does not
+        # exist: the site contradicts itself and someone needs to look.
+        raise Failure(f"Status{response.status}", f"status {response.status} at {url}", transient=False)
+
+    async def _execute(self, t: Task) -> None:
+        source = SOURCES.get(t.source)
+        if source is None:
+            raise Failure("UnknownSource", t.source, transient=False)
+        response = await self._fetch(t.url)
+        try:
+            # Reading can be heavy (a PDF of hundreds of pages): in a thread, so the loop keeps going.
+            result = await asyncio.to_thread(source.read, t, response)
+        except ReadError as e:
+            metrics.READ_ERRORS.labels(t.kind, type(e).__name__).inc()
+            raise Failure(type(e).__name__, e.reason, transient=e.transient) from e
+        # Store what was read before publishing the next tasks: if the worker dies halfway, the
+        # task comes back and repeats both (storing by id and publishing with dedupe duplicate nothing).
+        await state.record(self.r, t.run, result)
+        for new in result.new_tasks:
+            await self.queue.publish(new)
+
+    async def process(self, claim: Claim) -> str:
+        t = claim.task
+        try:
+            await self._execute(t)
+        except Failure as f:
+            if f.deferral and t.deferrals + 1 < self.config.max_deferrals:
+                # Comes back after the domain's pause, spread out so they do not all return at once.
+                wait = f.min_wait_s * (1 + random.random())
+                await self.queue.reschedule(claim, str(f), wait, deferral=True)
+                metrics.TASKS.labels(t.kind, "deferred").inc()
+                return "deferred"
+            if f.transient and not f.deferral and t.attempts + 1 < self.config.max_attempts:
+                await self.queue.reschedule(claim, str(f), max(f.min_wait_s, self._backoff(t.attempts)))
+                metrics.TASKS.labels(t.kind, "retried").inc()
+                return "retried"
+            if not f.transient:
+                reason = str(f)
+            elif f.deferral:
+                reason = f"{f.cls} (after {t.deferrals + 1} deferrals): {f.detail}"
+            else:
+                reason = f"{f.cls} (after {t.attempts + 1} attempts): {f.detail}"
+            await self.queue.kill(claim, reason)
+            metrics.TASKS.labels(t.kind, "dead").inc()
+            log.warning("dead task: %s %s — %s", t.kind, t.url, reason)
+            return "dead"
+        await self.queue.done(claim)
+        metrics.TASKS.labels(t.kind, "done").inc()
+        return "done"
+
+    async def loop(self, consumer: str, until_empty: bool, stop: asyncio.Event) -> None:
+        while not stop.is_set():
+            await self.queue.release_scheduled()
+            claim = await self.queue.claim(consumer, block_ms=200)
+            if claim is None:
+                pending = await self.queue.pending()
+                metrics.PENDING.set(pending)
+                if until_empty and pending == 0:
+                    return
+                continue
+            try:
+                await self.process(claim)
+            except Exception:
+                # A bug in our own code: the task stays claimed and another worker recovers it
+                # after the claim timeout. It neither turns into a success nor disappears.
+                log.exception("unexpected error at %s", claim.task.url)
+
+
+async def run(
+    redis: Redis,
+    fetcher: Fetcher,
+    config: Config,
+    until_empty: bool = False,
+    stop: asyncio.Event | None = None,
+    name: str | None = None,
+) -> None:
+    queue = Queue(redis, config.claim_timeout_ms)
+    await queue.setup()
+    worker = Worker(redis, queue, fetcher, config)
+    stop = stop or asyncio.Event()
+    base = name or f"{socket.gethostname()}-{os.getpid()}"
+    await asyncio.gather(*(worker.loop(f"{base}-{i}", until_empty, stop) for i in range(config.concurrency)))

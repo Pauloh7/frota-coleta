@@ -1,16 +1,16 @@
-"""Leitor do SIGPub contra páginas reais do diário da AMUPE, baixadas em 20/12/2026, e mutações delas.
+"""SIGPub reader against real pages of the AMUPE gazette, downloaded on 20/12/2026, and mutations of them.
 
-Arquivos em tests/dados/sigpub/:
-- pesquisar_amupe.html                 página de busca (filtro com as entidades)
-- busca_44432_2026-12-17.html          busca de Arcoverde no dia 17/12/2026
-- busca_paginada_p1.html, _ultima.html  Garanhuns em 17/12/2026: 27 matérias, 2 páginas
-- busca_44432_2026-12-19_vazia.html    busca sem resultado
-- materia_CDC8B7FF.html                uma matéria
-- edicao_4246_p1-4.pdf                 as 4 primeiras páginas da edição 4246 (17/12/2026)
-- busca_1280884_2026-12-17_p2.html     página com matéria da edição extraordinária 4246a
-- materia_107A818E.html                matéria da edição extraordinária
-- edicao_4246a_extraordinaria.pdf      a edição extraordinária inteira (12 páginas)
-- paginada.json                        o que se sabe das páginas acima (entidade, total)
+Files in tests/data/sigpub/ (the pages are in Portuguese, as served):
+- search_amupe.html                       search page (filter with the entities)
+- search_44432_2026-12-17.html            search for Arcoverde on 17/12/2026
+- search_paginated_p1.html, _last.html    Garanhuns on 17/12/2026: 27 articles, 2 pages
+- search_44432_2026-12-19_empty.html      search with no result
+- article_CDC8B7FF.html                   one article
+- edition_4246_p1-4.pdf                   the first 4 pages of edition 4246 (17/12/2026)
+- search_1280884_2026-12-17_p2.html       page with an article from the extraordinary edition 4246a
+- article_107A818E.html                   article from the extraordinary edition
+- edition_4246a_extraordinary.pdf         the whole extraordinary edition (12 pages)
+- paginated.json                          what is known about the pages above (entity, total)
 """
 
 from __future__ import annotations
@@ -21,244 +21,248 @@ from pathlib import Path
 
 import pytest
 
-from frota.fontes.base import EstruturaDesconhecida, Inconsistente, PaginaIncompleta
-from frota.fontes.sigpub import (
-    TEXTO_VAZIO,
-    edicao_chave,
-    ler_edicao,
-    ler_entidades,
-    ler_listagem,
-    ler_materia,
-    url_pesquisa,
+from fleet.sources.base import IncompletePage, Inconsistent, UnknownStructure
+from fleet.sources.sigpub import (
+    EMPTY_TEXT,
+    edition_key,
+    read_article,
+    read_edition,
+    read_entities,
+    read_listing,
+    search_url,
 )
 
-DADOS = Path(__file__).parent / "dados" / "sigpub"
-META = json.loads((DADOS / "paginada.json").read_text(encoding="utf-8"))
+DATA = Path(__file__).parent / "data" / "sigpub"
+META = json.loads((DATA / "paginated.json").read_text(encoding="utf-8"))
 
 
-def ler(nome: str) -> str:
-    return (DADOS / nome).read_text(encoding="utf-8")
+def load(name: str) -> str:
+    return (DATA / name).read_text(encoding="utf-8")
 
 
-def busca_arcoverde(html: str | None = None, pagina: int = 1):
-    return ler_listagem(
-        html if html is not None else ler("busca_44432_2026-12-17.html"),
-        url_pesquisa("amupe", "44432", "2026-12-17", pagina),
+def search_arcoverde(html: str | None = None, page: int = 1):
+    return read_listing(
+        html if html is not None else load("search_44432_2026-12-17.html"),
+        search_url("amupe", "44432", "2026-12-17", page),
         "amupe",
         "2026-12-17",
         "Município de Arcoverde",
     )
 
 
-def busca_paginada(nome: str, pagina: int, html: str | None = None):
-    return ler_listagem(
-        html if html is not None else ler(nome),
-        url_pesquisa("amupe", META["entidade_id"], META["dia"], pagina),
+def search_paginated(name: str, page: int, html: str | None = None):
+    return read_listing(
+        html if html is not None else load(name),
+        search_url("amupe", META["entity_id"], META["day"], page),
         "amupe",
-        META["dia"],
-        META["entidade"],
+        META["day"],
+        META["entity"],
     )
 
 
-def cartoes(html: str) -> list[str]:
+def cards(html: str) -> list[str]:
     return re.findall(r'<li class="materia-card">.*?</li>', html, flags=re.DOTALL)
 
 
-# Entidades
+# Entities
 
 
-def test_entidades_da_amupe():
-    entidades = ler_entidades(ler("pesquisar_amupe.html"))
-    assert len(entidades) == 193
-    assert entidades["44432"] == "Município de Arcoverde"
-    assert "" not in entidades
+def test_amupe_entities():
+    entities = read_entities(load("search_amupe.html"))
+    assert len(entities) == 193
+    assert entities["44432"] == "Município de Arcoverde"
+    assert "" not in entities
 
 
-def test_sem_filtro_de_entidade_e_erro():
-    html = re.sub(r'<select id="busca_avancada_entidade".*?</select>', "", ler("pesquisar_amupe.html"), flags=re.DOTALL)
-    with pytest.raises(EstruturaDesconhecida):
-        ler_entidades(html)
+def test_missing_entity_filter_is_an_error():
+    html = re.sub(r'<select id="busca_avancada_entidade".*?</select>', "", load("search_amupe.html"), flags=re.DOTALL)
+    with pytest.raises(UnknownStructure):
+        read_entities(html)
 
 
-# Listagem
+# Listing
 
 
-def test_busca_de_um_dia():
-    lista = busca_arcoverde()
-    assert lista["total"] == len(lista["materias"]) == META["arcoverde_total"]
-    codigos = [m["codigo"] for m in lista["materias"]]
-    assert "CDC8B7FF" in codigos and "22B65B37" in codigos
-    assert all(m["circulacao"] == "2026-12-17" and m["edicao"] == "4246" for m in lista["materias"])
+def test_search_of_one_day():
+    listing = search_arcoverde()
+    assert listing["total"] == len(listing["articles"]) == META["arcoverde_total"]
+    codes = [a["code"] for a in listing["articles"]]
+    assert "CDC8B7FF" in codes and "22B65B37" in codes
+    assert all(a["circulation_date"] == "2026-12-17" and a["edition"] == "4246" for a in listing["articles"])
 
 
-def test_busca_paginada_primeira_e_ultima():
-    p1 = busca_paginada("busca_paginada_p1.html", 1)
-    ultima = busca_paginada("busca_paginada_ultima.html", META["paginas"])
-    assert (p1["total"], p1["paginas"], len(p1["materias"])) == (META["total"], META["paginas"], 25)
-    assert ultima["pagina"] == META["paginas"]
-    assert len(ultima["materias"]) == META["total"] - 25 * (META["paginas"] - 1)
+def test_paginated_search_first_and_last_page():
+    p1 = search_paginated("search_paginated_p1.html", 1)
+    last = search_paginated("search_paginated_last.html", META["pages"])
+    assert (p1["total"], p1["pages"], len(p1["articles"])) == (META["total"], META["pages"], 25)
+    assert last["page"] == META["pages"]
+    assert len(last["articles"]) == META["total"] - 25 * (META["pages"] - 1)
 
 
-def test_pagina_diferente_da_pedida():
-    with pytest.raises(Inconsistente):
-        busca_paginada("busca_paginada_p1.html", 2)
+def test_page_other_than_the_one_requested():
+    with pytest.raises(Inconsistent):
+        search_paginated("search_paginated_p1.html", 2)
 
 
-@pytest.mark.parametrize("qual", [0, 12, -1], ids=["primeiro", "meio", "ultimo"])
-def test_cartao_sumido_e_pagina_incompleta(qual):
-    html = ler("busca_paginada_p1.html")
-    html = html.replace(cartoes(html)[qual], "", 1)
-    with pytest.raises(PaginaIncompleta):
-        busca_paginada("", 1, html)
+@pytest.mark.parametrize("which", [0, 12, -1], ids=["first", "middle", "last"])
+def test_missing_card_is_an_incomplete_page(which):
+    html = load("search_paginated_p1.html")
+    html = html.replace(cards(html)[which], "", 1)
+    with pytest.raises(IncompletePage):
+        search_paginated("", 1, html)
 
 
-def test_cartao_com_outra_classe_nao_some():
-    html = ler("busca_paginada_p1.html")
-    c = cartoes(html)[3]
+def test_card_with_another_class_does_not_vanish():
+    html = load("search_paginated_p1.html")
+    c = cards(html)[3]
     html = html.replace(c, c.replace('class="materia-card"', 'class="materia-card-v2"'), 1)
-    with pytest.raises(EstruturaDesconhecida):
-        busca_paginada("", 1, html)
+    with pytest.raises(UnknownStructure):
+        search_paginated("", 1, html)
 
 
-def test_cartao_sem_codigo():
-    html = ler("busca_44432_2026-12-17.html")
-    c = cartoes(html)[0]
+def test_card_without_code():
+    html = load("search_44432_2026-12-17.html")
+    c = cards(html)[0]
     html = html.replace(c, re.sub(r"<code>[0-9A-F]{8}</code>", "<code></code>", c), 1)
-    with pytest.raises(EstruturaDesconhecida):
-        busca_arcoverde(html)
+    with pytest.raises(UnknownStructure):
+        search_arcoverde(html)
 
 
-def test_cartao_de_outro_dia():
-    html = ler("busca_44432_2026-12-17.html")
-    c = cartoes(html)[0]
+def test_card_from_another_day():
+    html = load("search_44432_2026-12-17.html")
+    c = cards(html)[0]
     html = html.replace(c, c.replace("17/12/2026", "16/12/2026"), 1)
-    with pytest.raises(Inconsistente):
-        busca_arcoverde(html)
+    with pytest.raises(Inconsistent):
+        search_arcoverde(html)
 
 
-def test_cartao_de_outra_entidade():
-    html = ler("busca_44432_2026-12-17.html")
-    c = cartoes(html)[0]
+def test_card_from_another_entity():
+    html = load("search_44432_2026-12-17.html")
+    c = cards(html)[0]
     html = html.replace(c, c.replace("Município de Arcoverde", "Município de Garanhuns"), 1)
-    with pytest.raises(Inconsistente):
-        busca_arcoverde(html)
+    with pytest.raises(Inconsistent):
+        search_arcoverde(html)
 
 
-def test_sem_resumo_e_erro():
-    html = re.sub(r'<p class="busca-avancada__resumo">.*?</p>', "", ler("busca_44432_2026-12-17.html"), flags=re.DOTALL)
-    with pytest.raises(EstruturaDesconhecida):
-        busca_arcoverde(html)
+def test_missing_summary_is_an_error():
+    html = re.sub(
+        r'<p class="busca-avancada__resumo">.*?</p>', "", load("search_44432_2026-12-17.html"), flags=re.DOTALL
+    )
+    with pytest.raises(UnknownStructure):
+        search_arcoverde(html)
 
 
-def test_vazio_so_com_a_mensagem_exata():
-    vazio = ler_listagem(
-        ler("busca_44432_2026-12-19_vazia.html"),
-        url_pesquisa("amupe", "44432", "2026-12-19", 1),
+def test_empty_only_with_the_exact_message():
+    empty = read_listing(
+        load("search_44432_2026-12-19_empty.html"),
+        search_url("amupe", "44432", "2026-12-19", 1),
         "amupe",
         "2026-12-19",
         "Município de Arcoverde",
     )
-    assert vazio["total"] == 0
-    outra = ler("busca_44432_2026-12-19_vazia.html").replace("Nenhuma matéria encontrada", "Nenhuma matéria localizada")
-    with pytest.raises(EstruturaDesconhecida):
-        ler_listagem(outra, url_pesquisa("amupe", "44432", "2026-12-19", 1), "amupe", "2026-12-19", "x")
-
-
-def test_frase_de_vazio_solta_nao_esconde_resultados():
-    html = ler("busca_44432_2026-12-17.html").replace(
-        "</form>", f'</form><p class="busca-avancada__aviso">{TEXTO_VAZIO}</p>', 1
+    assert empty["total"] == 0
+    other = load("search_44432_2026-12-19_empty.html").replace(
+        "Nenhuma matéria encontrada", "Nenhuma matéria localizada"
     )
-    assert busca_arcoverde(html)["total"] == META["arcoverde_total"]
+    with pytest.raises(UnknownStructure):
+        read_listing(other, search_url("amupe", "44432", "2026-12-19", 1), "amupe", "2026-12-19", "x")
 
 
-# Matéria
+def test_loose_empty_phrase_does_not_hide_results():
+    html = load("search_44432_2026-12-17.html").replace(
+        "</form>", f'</form><p class="busca-avancada__aviso">{EMPTY_TEXT}</p>', 1
+    )
+    assert search_arcoverde(html)["total"] == META["arcoverde_total"]
 
 
-def test_materia_real():
-    m = ler_materia(ler("materia_CDC8B7FF.html"), "CDC8B7FF", "2026-12-17", "4246")
-    assert m["entidade_documento"] == "MUNICÍPIO DE ARCOVERDE"
-    assert "AVISO DE DISPENSA ELETRÔNICA Nº 078/2026" in m["texto"]
+# Article
+
+
+def test_real_article():
+    a = read_article(load("article_CDC8B7FF.html"), "CDC8B7FF", "2026-12-17", "4246")
+    assert a["entity_in_document"] == "MUNICÍPIO DE ARCOVERDE"
+    assert "AVISO DE DISPENSA ELETRÔNICA Nº 078/2026" in a["text"]
 
 
 @pytest.mark.parametrize(
-    "codigo,dia,edicao",
+    "code,day,edition",
     [("AAAAAAAA", "2026-12-17", "4246"), ("CDC8B7FF", "2026-12-16", "4246"), ("CDC8B7FF", "2026-12-17", "4245")],
-    ids=["outro_codigo", "outro_dia", "outra_edicao"],
+    ids=["other_code", "other_day", "other_edition"],
 )
-def test_materia_que_nao_confere(codigo, dia, edicao):
-    with pytest.raises(Inconsistente):
-        ler_materia(ler("materia_CDC8B7FF.html"), codigo, dia, edicao)
+def test_article_that_does_not_match(code, day, edition):
+    with pytest.raises(Inconsistent):
+        read_article(load("article_CDC8B7FF.html"), code, day, edition)
 
 
-def test_materia_com_corpo_vazio():
+def test_article_with_empty_body():
     html = re.sub(
         r'(<div id="materia"[^>]*>).*?(</div>\s*<footer)',
         r"\1</div>\n<footer",
-        ler("materia_CDC8B7FF.html"),
+        load("article_CDC8B7FF.html"),
         flags=re.DOTALL,
     )
-    with pytest.raises(EstruturaDesconhecida):
-        ler_materia(html, "CDC8B7FF", "2026-12-17", "4246")
+    with pytest.raises(UnknownStructure):
+        read_article(html, "CDC8B7FF", "2026-12-17", "4246")
 
 
-def test_materia_sem_rodape():
-    html = re.sub(r'<footer class="verificacao">.*?</footer>', "", ler("materia_CDC8B7FF.html"), flags=re.DOTALL)
-    with pytest.raises(EstruturaDesconhecida):
-        ler_materia(html, "CDC8B7FF", "2026-12-17", "4246")
+def test_article_without_footer():
+    html = re.sub(r'<footer class="verificacao">.*?</footer>', "", load("article_CDC8B7FF.html"), flags=re.DOTALL)
+    with pytest.raises(UnknownStructure):
+        read_article(html, "CDC8B7FF", "2026-12-17", "4246")
 
 
-# Edição em PDF
+# PDF edition
 
 
-def test_edicao_pdf_real():
-    codigos = ler_edicao((DADOS / "edicao_4246_p1-4.pdf").read_bytes(), "4246")
-    assert codigos == [
+def test_real_pdf_edition():
+    codes = read_edition((DATA / "edition_4246_p1-4.pdf").read_bytes(), "4246")
+    assert codes == [
         "075F810D", "1A8B75B9", "2B37F94F", "2C239EFE", "501CBE5E", "834D3E4E", "9E01F7F3", "BD95D7FF", "F298F6E3",
     ]  # fmt: skip
 
 
-def test_edicao_de_outro_numero():
-    with pytest.raises(Inconsistente):
-        ler_edicao((DADOS / "edicao_4246_p1-4.pdf").read_bytes(), "4245")
+def test_edition_with_another_number():
+    with pytest.raises(Inconsistent):
+        read_edition((DATA / "edition_4246_p1-4.pdf").read_bytes(), "4245")
 
 
-def test_edicao_que_nao_e_pdf():
-    with pytest.raises(EstruturaDesconhecida):
-        ler_edicao(b"<html>erro</html>", "4246")
+def test_edition_that_is_not_a_pdf():
+    with pytest.raises(UnknownStructure):
+        read_edition(b"<html>error</html>", "4246")
 
 
-# Edição extraordinária (17/12/2026: 4246a, com 5 matérias)
+# Extraordinary edition (17/12/2026: 4246a, with 5 articles)
 
 
-def test_cartao_de_edicao_extraordinaria():
-    nome = ler_entidades(ler("pesquisar_amupe.html"))["1280884"]
-    lista = ler_listagem(
-        ler("busca_1280884_2026-12-17_p2.html"),
-        url_pesquisa("amupe", "1280884", "2026-12-17", 2),
+def test_card_from_an_extraordinary_edition():
+    name = read_entities(load("search_amupe.html"))["1280884"]
+    listing = read_listing(
+        load("search_1280884_2026-12-17_p2.html"),
+        search_url("amupe", "1280884", "2026-12-17", 2),
         "amupe",
         "2026-12-17",
-        nome,
+        name,
     )
-    extra = [m for m in lista["materias"] if m["codigo"] == "107A818E"]
-    assert extra and extra[0]["edicao"] == "4246a extraordinária"
-    assert edicao_chave(extra[0]["edicao"]) == "4246a"
+    extra = [a for a in listing["articles"] if a["code"] == "107A818E"]
+    assert extra and extra[0]["edition"] == "4246a extraordinária"
+    assert edition_key(extra[0]["edition"]) == "4246a"
 
 
-@pytest.mark.parametrize("rotulo", ["4246 extraordinária", "4246b extra", "4246A extraordinária", "edição 4246"])
-def test_rotulo_de_edicao_desconhecido_e_erro(rotulo):
-    with pytest.raises(EstruturaDesconhecida):
-        edicao_chave(rotulo)
+@pytest.mark.parametrize("label", ["4246 extraordinária", "4246b extra", "4246A extraordinária", "edição 4246"])
+def test_unknown_edition_label_is_an_error(label):
+    with pytest.raises(UnknownStructure):
+        edition_key(label)
 
 
-def test_materia_de_edicao_extraordinaria():
-    m = ler_materia(ler("materia_107A818E.html"), "107A818E", "2026-12-17", "4246a extraordinária")
-    assert m["texto"]
-    with pytest.raises(Inconsistente):
-        ler_materia(ler("materia_107A818E.html"), "107A818E", "2026-12-17", "4246")
+def test_article_from_an_extraordinary_edition():
+    a = read_article(load("article_107A818E.html"), "107A818E", "2026-12-17", "4246a extraordinária")
+    assert a["text"]
+    with pytest.raises(Inconsistent):
+        read_article(load("article_107A818E.html"), "107A818E", "2026-12-17", "4246")
 
 
-def test_edicao_extraordinaria_em_pdf():
-    pdf = (DADOS / "edicao_4246a_extraordinaria.pdf").read_bytes()
-    assert ler_edicao(pdf, "4246a") == ["107A818E", "18716C74", "7234D2A9", "DF583DD6", "FA3DA554"]
-    with pytest.raises(Inconsistente):
-        ler_edicao(pdf, "4246")  # o PDF extraordinário não passa pela edição normal
+def test_extraordinary_edition_pdf():
+    pdf = (DATA / "edition_4246a_extraordinary.pdf").read_bytes()
+    assert read_edition(pdf, "4246a") == ["107A818E", "18716C74", "7234D2A9", "DF583DD6", "FA3DA554"]
+    with pytest.raises(Inconsistent):
+        read_edition(pdf, "4246")  # the extraordinary PDF does not pass as the regular edition

@@ -1,286 +1,296 @@
 # frota-coleta
 
-Coleta distribuída que prova que deu certo: vários workers dividem uma fila em Redis
-Streams, respeitam um ritmo por domínio que vale para a frota inteira, tentam de novo o
-que é passageiro, desistem do que não é, e cada execução termina com um veredito que só
-diz `ok` quando contagens independentes batem.
+**English** · [Português](README.pt-BR.md)
 
-Roda contra duas fontes:
-- **Diário Oficial dos Municípios de Pernambuco** (plataforma SIGPub, da AMUPE): todas as
-  matérias de um dia, de 193 entidades, conferidas contra os PDFs das edições do dia;
-- um **site-alvo local**, em que dá para ligar de propósito as falhas que um site real só
-  tem de vez em quando.
+Distributed scraping that proves it got everything. Several workers share a Redis Streams
+queue and a per-domain pace that holds for the whole fleet. They retry what is transient
+and give up on what is not. Every run ends with a verdict that only says `ok` when
+independent counts agree.
 
-Escalar um coletor costuma piorar a falha silenciosa: com 20 workers, uma página
-truncada ou um layout novo some no meio de milhares de requisições bem-sucedidas. Aqui,
-cada página só vira dado se foi lida por inteiro, e o que não foi fica registrado com o
-motivo.
+It runs against two sources:
+- the **Official Gazette of the Municipalities of Pernambuco, Brazil** (SIGPub platform,
+  published by AMUPE): every article of one day, from 193 entities, checked against the
+  PDF editions of that day;
+- a **local target site**, where the faults a real site only has once in a while can be
+  switched on at will.
 
-## Como funciona
+Scaling a scraper tends to make silent failure worse: with 20 workers, a truncated page or
+a new layout gets lost among thousands of successful requests. Here a page only becomes
+data if it was read in full, and whatever was not is recorded with its reason.
+
+## How it works
 
 ```
                  ┌─────────────── Redis ───────────────┐
- semear ──▶      │ frota:tarefas (stream, grupo frota) │ ◀── XREADGROUP / XAUTOCLAIM
-                 │ frota:agendadas (zset: próxima vez) │
-                 │ frota:ritmo:{domínio} (SET NX PX)   │
-                 │ frota:exec:{id}:*  (estado)         │
+ seed ──▶        │ fleet:tasks (stream, group fleet)   │ ◀── XREADGROUP / XAUTOCLAIM
+                 │ fleet:scheduled (zset: next try)    │
+                 │ fleet:pace:{domain} (SET NX PX)     │
+                 │ fleet:run:{id}:*  (state)           │
                  └─────────────────────────────────────┘
                         ▲          ▲          ▲
                      worker     worker     worker  ── /metrics ──▶ Prometheus ──▶ Grafana
                         │          │          │
-                        └──────────┴──────────┴──▶ site (curl_cffi, impressão TLS de Chrome)
+                        └──────────┴──────────┴──▶ site (curl_cffi, Chrome TLS fingerprint)
 ```
 
-- **Fila:** a tarefa só sai do stream (`XACK` + `XDEL`) quando termina, com sucesso ou
-  morta. Então `XLEN` é o trabalho que falta de verdade, e é o número que um autoscaler
-  pode ler. Tarefa reservada por um worker que morreu volta para outro com `XAUTOCLAIM`
-  depois do prazo de reserva.
-- **Novas tentativas:** rede, 5xx, página incompleta e bloqueio voltam com espera
-  exponencial e sorteio, até `FROTA_MAX_TENTATIVAS`. Layout desconhecido, página que se
-  contradiz e 404 de algo que a própria listagem mostrou morrem na hora: tentar de novo
-  não resolve, e alguém precisa olhar. Um 429 é do site, não da tarefa: a tarefa é adiada
-  sem gastar tentativa, até `FROTA_MAX_ADIAMENTOS`.
-- **Ritmo** ([`frota/ritmo.py`](frota/ritmo.py)): antes de cada requisição o worker
-  precisa pegar a chave `frota:ritmo:{domínio}` com `SET NX PX`. Só um consegue por
-  intervalo, somando todos os workers. O intervalo se ajusta sozinho (AIMD):
-  - dobra a cada 429 e cai 2% a cada resposta boa;
-  - nunca fica abaixo de um piso, que é 1,5 vez o intervalo em que veio o último 429;
-  - a rajada de 429 dos pedidos que já estavam em voo conta uma vez só.
+- **Queue** ([`fleet/queue.py`](fleet/queue.py)): a task only leaves the stream
+  (`XACK` + `XDEL`) when it ends, done or dead. So `XLEN` is the work really left, and it is
+  the number an autoscaler can read. A task claimed by a worker that died goes to another
+  one through `XAUTOCLAIM` after the claim timeout.
+- **Retries** ([`fleet/worker.py`](fleet/worker.py)): network errors, 5xx, incomplete
+  pages and block pages come back with exponential backoff and jitter, up to
+  `FLEET_MAX_ATTEMPTS`. An unknown layout, a page that contradicts itself and a 404 for
+  something the listing itself showed die at once: trying again does not fix them, and
+  someone needs to look. A 429 is the site's problem, not the task's: the task is deferred
+  without using up an attempt, up to `FLEET_MAX_DEFERRALS`.
+- **Pacing** ([`fleet/pacing.py`](fleet/pacing.py)): before each request the worker must
+  take the key `fleet:pace:{domain}` with `SET NX PX`. Only one worker gets it per interval,
+  across the whole fleet. The interval adapts by itself (AIMD):
+  - it doubles on the first 429 of a streak and drops 2% on each good response;
+  - it never goes below a floor, 1.5 times the interval at which the last 429 came;
+  - the burst of 429s from requests already in flight counts once.
 
-  Com `Retry-After`, a frota toda espera esse prazo. Sem ele, a pausa começa em
-  `FROTA_ESPERA_429_S` e dobra a cada 429 seguido. Veja abaixo por que isso existe.
-- **Fontes** ([`frota/fontes/`](frota/fontes/)): cada fonte diz como semear uma execução
-  e como ler cada tipo de tarefa. A leitura devolve as tarefas novas, os totais que a
-  página anunciou por grupo, os ids listados, os itens e, se houver, uma conferência
-  independente.
-- **Leitura do site-alvo** ([`frota/fontes/avisos.py`](frota/fontes/avisos.py)):
-  - A listagem diz "Exibindo 41–60 de 1.234". Se vierem menos linhas, é `PaginaIncompleta`, nunca uma página com 19 avisos.
-  - As linhas são lidas com ou sem `<tbody>`.
-  - Estrutura ausente é `EstruturaDesconhecida`, nunca "zero avisos".
-  - A página de bloqueio e a mensagem de "nenhum aviso" só são reconhecidas pelo elemento e pelo texto inteiro, e só quando a estrutura de resultado não está na página.
-  - Campo vazio, data impossível e valor fora do formato são erro.
-- **Veredito** ([`frota/estado.py`](frota/estado.py)):
+  With `Retry-After`, the whole fleet waits that long. Without it, the pause starts at
+  `FLEET_PAUSE_429_S` (30 s by default) and doubles on each 429 in a row. See below for why.
+- **Sources** ([`fleet/sources/`](fleet/sources/)): each source says how to seed a run and
+  how to read each kind of task. Reading returns the new tasks, the totals the page
+  announced per group, the ids listed, the items and, when there is one, an independent
+  check.
+- **Target site reader** ([`fleet/sources/notices.py`](fleet/sources/notices.py)):
+  - The listing says "Showing 41–60 of 1,234". If fewer rows come, it is `IncompletePage`, never a page with 19 notices.
+  - Rows are read with or without `<tbody>`.
+  - A missing structure is `UnknownStructure`, never "zero notices".
+  - The block page and the "no notices" message are only recognized by the element and the whole text, and only when the result structure is not on the page.
+  - An empty field, an impossible date and an amount out of format are errors.
+- **Verdict** ([`fleet/state.py`](fleet/state.py)):
 
-| Situação | Quando |
+| Status | When |
 |---|---|
-| `ok` | em cada grupo, total anunciado = ids distintos listados; detalhes lidos = listados; se a fonte tem conferência, os ids dela = os listados; nenhuma tarefa morta |
-| `vazio_confirmado` | o site disse, com a mensagem exata, que não há avisos |
-| `incompleto` | as contagens não batem ou alguma tarefa morreu (o veredito lista quais e por quê) |
-| `suspeito` | o site anunciou totais diferentes para o mesmo grupo, ou a conferência independente tem ids que a listagem não tem (ou o contrário) |
-| `erro` | a primeira página nunca foi lida |
-| `em_andamento` | ainda há tarefas abertas |
+| `ok` | in each group, announced total = distinct ids listed; details read = listed; if the source has an independent check, its ids = the listed ids; no dead task |
+| `confirmed_empty` | the site said, with its exact message, that there is nothing |
+| `incomplete` | the counts do not match or some task died (the verdict lists which and why) |
+| `suspect` | the site announced different totals for the same group, or the independent check has ids the listing does not have (or the other way round) |
+| `error` | the first page was never read |
+| `running` | there are still open tasks |
 
-## Fonte real: Diário Oficial dos Municípios de Pernambuco
+## Real source: the Official Gazette of the Municipalities of Pernambuco
 
-[`frota/fontes/sigpub.py`](frota/fontes/sigpub.py) coleta todas as matérias de um dia do
-diário da AMUPE (<https://www.diariomunicipal.com.br/amupe/>), publicado na plataforma
-SIGPub. Em 20/12/2026, o `robots.txt` do site tinha só `Disallow:` vazio, sem nenhuma
-restrição.
+[`fleet/sources/sigpub.py`](fleet/sources/sigpub.py) collects every article of one day
+from the AMUPE gazette (<https://www.diariomunicipal.com.br/amupe/>), published on the
+SIGPub platform. On 20/12/2026 the site's `robots.txt` had only an empty `Disallow:`, with
+no restriction. The site is in Portuguese, so the strings the reader matches (the search
+summary, the empty-result message, the labels) are in Portuguese too.
 
 ```
-python -m frota semear sigpub --associacao amupe --dia 2026-12-17
+python -m fleet seed sigpub --association amupe --day 2026-12-17
 ```
 
-Tarefas, na ordem em que uma publica a outra:
+Tasks, in the order one publishes the next:
 
-1. **`entidades`**: a página de busca, cujo filtro lista as entidades (193 em 20/12/2026:
-   municípios, câmaras, consórcios, a própria AMUPE).
-2. **`listagem`**: a busca de cada entidade no dia, página por página. A busca anuncia o
-   total ("Mostrando 1 a 25 de 27 matérias."), e a página tem que trazer exatamente a
-   faixa anunciada. Cada cartão tem que ter código de 8 dígitos hexadecimais igual ao do
-   link, a data do dia pedido, a entidade pedida e uma edição em formato conhecido.
-   Uma entidade sem matéria só vale como zero com a mensagem exata do site, e sem
-   nenhuma lista na página.
-3. **`materia`**: a página de cada matéria. O rodapé de verificação tem que repetir o
-   código, a data e a edição, e o corpo não pode estar vazio.
-4. **`edicao`**: o PDF de cada edição que alguma matéria citou, uma vez por edição. Os
-   códigos identificadores do PDF são a conferência independente.
+1. **`entities`**: the search page, whose filter lists the entities (193 on 20/12/2026:
+   municipalities, city councils, consortia, AMUPE itself).
+2. **`listing`**: the search for each entity on that day, page by page. The search
+   announces the total ("Mostrando 1 a 25 de 27 matérias.", i.e. "Showing 1 to 25 of 27
+   articles."), and the page must carry exactly the announced range. Each card must have
+   an 8-hex-digit code equal to the one in its link, the requested date, the requested
+   entity and an edition in a known format. An entity with no article only counts as zero
+   with the site's exact message, and with no list on the page.
+3. **`article`**: the page of each article. Its verification footer must repeat the code,
+   the date and the edition, and the body cannot be empty.
+4. **`edition`**: the PDF of each edition some article cited, once per edition. The
+   identifier codes in the PDF are the independent check.
 
-O veredito só sai `ok` se três coisas baterem com o PDF:
-- a soma dos totais que a busca anunciou por entidade;
-- os códigos lidos nas listagens;
-- os códigos das matérias baixadas.
+The verdict is only `ok` if three things match the PDF:
+- the sum of the totals the search announced per entity;
+- the codes read on the listings;
+- the codes of the articles downloaded.
 
-Uma matéria que está no PDF e não apareceu em nenhuma busca, por exemplo de uma entidade
-que não está no filtro, deixa a execução `suspeito`. O mesmo vale para o contrário.
+An article that is in the PDF and did not show up in any search, for example from an
+entity missing from the filter, makes the run `suspect`. The same goes the other way round.
 
-### O site limita por volume, e responde 429 sem prazo
+### The site limits by volume, and answers 429 without a delay
 
-Na primeira coleta (20/12/2026, 16:31), a frota fazia até 2 pedidos por segundo, com 12
-em voo. O Apache do site começou a responder 429, sem `Retry-After`. O código de então
-pausava 1 s nesse caso e voltava a pedir. Resultado: 956 respostas 429 para 486 boas, e
-um castigo que continuou valendo por cerca de 30 minutos depois de a frota parar,
-mesmo com um pedido a cada 5 minutos. Daí as regras do ritmo descritas acima:
-- 429 sem prazo pausa a frota por 60 s, e a pausa dobra a cada 429 seguido;
-- só o primeiro 429 da sequência mexe no ritmo: os seguintes chegam a qualquer
-  velocidade enquanto o castigo dura;
-- o piso impede que a frota volte a acelerar até o mesmo limite;
-- 429 não gasta tentativa da tarefa.
+In the first run (20/12/2026, 16:31 Brasília time), the fleet made up to 2 requests per
+second, with 12 in flight. The site's Apache started answering 429, without
+`Retry-After`. The code at the time paused 1 s in that case and asked again. Result: 956
+responses with 429 for 486 good ones, and a ban that lasted about 30 minutes after the
+fleet stopped, even with one request every 5 minutes. Hence the pacing rules above:
+- a 429 without a delay pauses the whole fleet, and the pause doubles on each 429 in a row
+  (in the real run it started at 60 s, with `FLEET_PAUSE_429_S=60`);
+- only the first 429 of a streak changes the pace: the following ones come at any speed
+  while the ban lasts;
+- the floor keeps the fleet from speeding up to the same limit again;
+- a 429 does not use up an attempt.
 
-A segunda coleta fazia 0,65 pedido por segundo, medido no primeiro minuto. Ela levou o
-primeiro 429 antes de completar 10 minutos, com no máximo 283 respostas boas até ali, e
-o castigo voltou. Daí a hipótese de um limite por volume numa janela mais longa, e não
-por segundo. Ela não foi verificada: o site não publica a regra.
+The second run made 0.65 requests per second, measured over its first minute. It got its
+first 429 before 10 minutes, with at most 283 good responses up to then, and the ban came
+back. Hence the hypothesis of a limit on volume over a longer window, rather than per
+second. It was not verified: the site does not publish its rule.
 
-## O site-alvo
+## The target site
 
-[`alvo/app.py`](alvo/app.py) é um portal de avisos fictício, gerado a partir de uma
-semente. Nele dá para ligar de propósito as falhas que um site real só tem de vez em
-quando, para provar de forma repetível que a frota pega cada uma, sem forçar o site de
-ninguém:
+[`target_site/app.py`](target_site/app.py) is a fictitious notice board generated from a
+seed. The faults a real site only has once in a while can be switched on there, to prove
+in a repeatable way that the fleet catches each of them, without pushing anyone's site:
 
-| Falha | O que o site faz |
+| Fault | What the site does |
 |---|---|
-| `limite_rps` | acima disso por segundo, por cliente, responde 429 com `Retry-After` |
-| `prob_5xx` | responde 503 |
-| `prob_truncar` | a listagem sai sem a última linha, e a faixa continua dizendo que estão todas |
-| `prob_bloqueio` | responde 200 com uma página de "confirme que você não é um robô" |
-| `layout_v2_desde` | a partir dessa página, a listagem troca as classes do HTML |
-| `latencia_ms` | atraso fixo |
+| `rate_limit_rps` | above this many requests per second, per client, answers 429 with `Retry-After` |
+| `retry_after` | `false`: the 429 comes without `Retry-After` |
+| `penalty_s` | a client over the limit gets 429 on everything for this long |
+| `p_5xx` | answers 503 |
+| `p_truncate` | the listing loses its last row, and the range still says they are all there |
+| `p_block` | answers 200 with a "confirm you are not a robot" page |
+| `layout_v2_from` | from this page on, the listing uses different HTML classes |
+| `latency_ms` | fixed delay |
 
-Liga e desliga em tempo de execução: `PUT /_falhas` com o JSON. `GET /_estado` diz
-quantas respostas de cada tipo o site deu, para comparar com o que a frota contou.
+Faults are switched at runtime: `PUT /_faults` with the JSON. `GET /_state` says how many
+responses of each kind the site served, to compare with what the fleet counted.
 
-## Rodar
+## Running it
 
-**Num processo só, sem Docker** (Redis em memória com fakeredis, site-alvo numa thread):
+**In a single process, without Docker** (in-memory Redis with fakeredis, target site in a thread):
 
 ```
 python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"
-.venv/Scripts/python -m frota demo --workers 4 --falhas '{"prob_5xx": 0.1, "prob_truncar": 0.3}'
+.venv/Scripts/python -m fleet demo --workers 4 --faults '{"p_5xx": 0.1, "p_truncate": 0.3}'
 .venv/Scripts/python -m pytest
 ```
 
-**Frota de verdade** (Redis, site-alvo, 3 workers em processos separados, Prometheus e Grafana):
+**A real fleet** (Redis, target site, 3 workers in separate processes, Prometheus and Grafana):
 
 ```
 docker compose up -d --build
-curl -X PUT localhost:8001/_falhas -H "content-type: application/json" -d '{"prob_5xx": 0.05, "prob_truncar": 0.2}'
-docker compose run --rm --no-deps worker python -m frota semear http://alvo:8001/avisos
-docker compose run --rm --no-deps worker python -m frota verificar <execucao> --saida itens.jsonl
+curl -X PUT localhost:8001/_faults -H "content-type: application/json" -d '{"p_5xx": 0.05, "p_truncate": 0.2}'
+docker compose run --rm --no-deps worker python -m fleet seed notices http://target:8001/notices
+docker compose run --rm --no-deps worker python -m fleet verify <run> --out items.jsonl
 ```
 
-Use `--no-deps` no `run`. Sem ele, o compose recria o site-alvo como dependência, e as
-falhas ligadas com `PUT` se perdem. O painel fica em <http://localhost:3001/d/frota>, e o
-Prometheus em <http://localhost:9090>. Para mudar o número de workers:
+Use `--no-deps` with `run`. Without it, compose recreates the target site as a dependency
+and the faults set with `PUT` are lost. The dashboard is at <http://localhost:3001/d/fleet>
+and Prometheus at <http://localhost:9090>. To change the number of workers:
 `WORKERS=6 docker compose up -d`.
 
-## Medido em 20/12/2026
+`fleet verify` exits with code 0 only for `ok` and `confirmed_empty`, so it can gate a pipeline.
 
-Windows 11, Docker Desktop 29.7.2, Python 3.12.
+## Measured on 20/12/2026
 
-**Diário da AMUPE, dia 17/12/2026** (execução `20261220T202624Z-5623`, de 17:26 a 19:37 em
-Brasília; 3 workers em processos separados, 1 pedido por vez cada, Redis no Docker):
+Windows 11, Docker Desktop 29.7.2, Python 3.12. These runs used commit
+[`c76b4ea`](https://github.com/Pauloh7/frota-coleta/commit/c76b4ea), before the code was
+translated to English; the class, status and field names below are the current ones.
 
-| | |
-|---|---|
-| Veredito | `ok`: 193 entidades, anunciado = listados = detalhados = 567, igual aos 567 códigos dos PDFs das 2 edições do dia (4246, com 562, e a extraordinária 4246a, com 5) |
-| Tarefas concluídas | 766: 1 página de busca, 196 listagens, 567 matérias, 2 PDFs; nenhuma morta |
-| Entidades com matéria no dia | 126 das 193; as outras 67 responderam com a mensagem exata de nenhuma matéria |
-| Ritmo | 6 s entre pedidos na retomada final (62 min), com ao menos 2 respostas 429 perto do fim, que a frota absorveu pausando. Antes, a execução foi parada duas vezes por bloqueio do site e retomada do mesmo ponto, sem recomeçar |
-
-Conferência por fora da frota, com os PDFs baixados à parte antes da coleta: os 567
-códigos do `itens.jsonl` são exatamente os do PDF da edição 4246 mais os da
-extraordinária; a edição de cada item é a do PDF em que ele está; o título de cada uma
-das 567 matérias aparece no PDF da sua edição; nenhum campo vazio.
-O veredito inteiro está em [`exemplos/veredito_amupe_2026-12-17.json`](exemplos/veredito_amupe_2026-12-17.json).
-
-A primeira tentativa do mesmo dia (execução `20261220T193143Z-6cc0`, abortada) mostrou
-por que o veredito existe. Quatro listagens tinham matérias com edição
-`4246a extraordinária`, um formato que o leitor ainda não conhecia. As quatro morreram
-com `EstruturaDesconhecida`, em vez de virarem entidades com menos matérias. Com tarefa
-morta, o veredito daria `incompleto`.
-
-**Frota no compose** (16:14 em Brasília):
-- 3 workers, 8 tarefas simultâneas cada, intervalo de 10 ms por domínio.
-- Site com 1.234 avisos e falhas `{"limite_rps": 80, "prob_5xx": 0.05, "prob_truncar": 0.2, "prob_bloqueio": 0.03}`.
+**AMUPE gazette, day 17/12/2026** (run `20261220T202624Z-5623`, from 17:26 to 19:37
+Brasília time; 3 workers in separate processes, one request at a time each, Redis in Docker):
 
 | | |
 |---|---|
-| Veredito | `ok`: anunciados = listados = detalhados = 1.234, nenhuma tarefa morta |
-| Duração | cerca de 12 s (medido consultando o Redis a cada 2 s) |
-| O que o site serviu (`/_estado`) | 62 listagens completas, 22 listagens truncadas, 43 páginas de bloqueio, 66 respostas 503, 1.234 detalhes |
-| O que o Prometheus contou, nas duas execuções da sessão | 2.657 respostas 200 e 66 respostas 5xx; 22 `PaginaIncompleta` e 43 `Bloqueio`, os mesmos números do site |
+| Verdict | `ok`: 193 entities, announced = listed = detailed = 567, equal to the 567 codes in the PDFs of the day's 2 editions (4246 with 562, and the extraordinary 4246a with 5) |
+| Tasks done | 766: 1 search page, 196 listings, 567 articles, 2 PDFs; none dead |
+| Entities with articles that day | 126 of 193; the other 67 answered with the exact "no articles" message |
+| Pace | 6 s between requests in the final resume (62 min), with at least 2 responses with 429 near the end, which the fleet absorbed by pausing. Before that, the run was stopped twice because the site blocked it, and resumed from the same point, without starting over |
 
-Nenhuma resposta 429 nesse teste. Cada worker tem um IP próprio na rede do compose e
-ficou abaixo do limite de 80 por segundo por IP. O 429 apareceu no `demo`, em que todos
-os workers saem do mesmo IP: 4 workers, 400 avisos e
-`{"limite_rps": 150, "prob_5xx": 0.1, "prob_truncar": 0.3, "prob_bloqueio": 0.05}`.
-O site deu 37 respostas 429, 39 de 503, 17 bloqueios e 13 listagens truncadas, e o
-veredito saiu `ok` com 400 de 400. A pausa do domínio depois de um 429 tem teste próprio
-em [`tests/test_fila.py`](tests/test_fila.py).
+Check outside the fleet, against PDFs downloaded separately before the run: the 567 codes
+in `items.jsonl` are exactly those of the PDF of edition 4246 plus those of the
+extraordinary one; each item's edition is the PDF it is in; the title of each of the 567
+articles appears in the PDF of its edition; no empty field.
+The full verdict is in [`examples/verdict_amupe_2026-12-17.json`](examples/verdict_amupe_2026-12-17.json)
+(field names converted to the current ones; the values are the recorded ones).
 
-**Layout trocado** (`demo`, 4 workers, 400 avisos, `{"layout_v2_desde": 15}`):
-- Veredito `incompleto`: 400 anunciados, 280 listados e detalhados.
-- 6 tarefas mortas, as páginas 15 a 20, por `EstruturaDesconhecida: listagem: 0 tabelas .lista, esperado 1`.
+The first attempt on the same day (run `20261220T193143Z-6cc0`, aborted) showed why the
+verdict exists. Four listings had articles with edition `4246a extraordinária`, a format
+the reader did not know yet. The four died with `UnknownStructure` instead of turning into
+entities with fewer articles. With a dead task, the verdict would have been `incomplete`.
 
-## Testes
+**Fleet on compose** (16:14 Brasília time):
+- 3 workers, 8 concurrent tasks each, 10 ms interval per domain.
+- Site with 1,234 notices and faults `{"rate_limit_rps": 80, "p_5xx": 0.05, "p_truncate": 0.2, "p_block": 0.03}`.
 
-`pytest`: 87 testes, que levam cerca de 18 s (20/12/2026).
+| | |
+|---|---|
+| Verdict | `ok`: announced = listed = detailed = 1,234, no dead task |
+| Duration | about 12 s (measured by polling Redis every 2 s) |
+| What the site served (`/_state`) | 62 complete listings, 22 truncated listings, 43 block pages, 66 responses with 503, 1,234 details |
+| What Prometheus counted, over the session's two runs | 2,657 responses with 200 and 66 with 5xx; 22 `IncompletePage` and 43 `Blocked`, the same numbers as the site |
 
-- **Leitura** ([`tests/test_leitura.py`](tests/test_leitura.py)): o HTML que o próprio
-  site gera e mutações dele. Primeira, uma do meio e última linha removidas; `td` trocado
-  por `th`; com e sem `<tbody>`; classe da tabela trocada; resumo ausente; link quebrado;
-  totais que se contradizem; frase de "nenhum aviso" e formulário de bloqueio soltos
-  numa página com resultados; cada campo do detalhe vazio e ausente; valor e data fora do
-  formato. Nenhuma mutação sai como página lida com menos avisos.
-- **Fila e ritmo** ([`tests/test_fila.py`](tests/test_fila.py)): não publicar a mesma
-  URL duas vezes; tarefa reagendada só volta depois da espera; tarefa de worker morto
-  volta para outro; concluir a mesma tarefa duas vezes não estraga a contagem; o ritmo
-  vale entre workers; 429 pausa o domínio; 429 seguidos alongam a pausa sem mexer no
-  ritmo; a rajada de 429 conta uma vez; o piso aprendido; sem 429, o intervalo volta ao
-  mínimo.
-- **SIGPub** ([`tests/test_sigpub.py`](tests/test_sigpub.py)): páginas reais do diário da
-  AMUPE, baixadas em 20/12/2026 (busca, listagem de um dia, listagem de duas páginas,
-  busca vazia, matérias, o PDF extraordinário inteiro e 4 páginas do normal), e mutações
-  delas: primeiro, meio e último cartão removidos; cartão com outra classe; código
-  vazio; outro dia; outra entidade; resumo ausente; mensagem de vazio com outro texto e
-  solta numa página com resultados; corpo e rodapé da matéria ausentes; edição, dia e
-  código que não conferem; rótulos de edição desconhecidos.
-- **Ponta a ponta** ([`tests/test_ponta_a_ponta.py`](tests/test_ponta_a_ponta.py)): três
-  workers contra o site-alvo.
-  - Sem falhas e com falhas passageiras: `ok`, e cada item é comparado campo a campo com
-    os dados que o site gerou. O teste também confere que as falhas de fato aconteceram.
-  - Layout trocado: `incompleto`.
-  - Bloqueio permanente: `erro`.
-  - Site vazio: `vazio_confirmado`.
-  - Worker que morre com a primeira página reservada: `ok`, porque a página é recuperada.
-  - Aviso listado que dá 404: `incompleto`.
-  - Site que responde 429 sem `Retry-After` e põe de castigo quem passa do limite, com
-    todos os workers no mesmo IP: `ok` com `max_tentativas` 2, e os 429 abaixo da
-    metade das respostas boas.
+No 429 in that test. Each worker has its own IP on the compose network and stayed below
+the limit of 80 per second per IP. The 429 showed up in `demo`, where all workers share
+one IP: 4 workers, 400 notices and
+`{"rate_limit_rps": 150, "p_5xx": 0.1, "p_truncate": 0.3, "p_block": 0.05}`.
+The site gave 37 responses with 429, 39 with 503, 17 block pages and 13 truncated
+listings, and the verdict was `ok` with 400 of 400. The domain pause after a 429 has its
+own test in [`tests/test_queue.py`](tests/test_queue.py).
 
-## Próximas etapas
+**Changed layout** (`demo`, 4 workers, 400 notices, `{"layout_v2_from": 15}`):
+- Verdict `incomplete`: 400 announced, 280 listed and detailed.
+- 6 dead tasks, pages 15 to 20, with `UnknownStructure: listing: 0 .list tables, expected 1`.
 
-1. **Navegador só quando precisa:** pool de Playwright para as páginas que o HTTP não
-   lê (desafio em JavaScript no site-alvo), com o motivo de cada escalonamento nas
-   métricas.
-2. **Kubernetes:** manifestos para kind/k3d e KEDA escalando os workers pelo tamanho do
-   stream.
-3. **OpenTelemetry:** um trace por tarefa, da reserva à conclusão.
-4. **Outras associações do SIGPub:** a mesma fonte serve outros estados
-   (`--associacao`), mas os rótulos de edição e as mensagens só foram conferidos na AMUPE.
+## Tests
 
-## Limitações conhecidas
+`pytest`: 87 tests, about 18 s (20/12/2026).
 
-- A trava `frota:relogio`, que devolve as tarefas agendadas ao stream, é apagada sem
-  conferir o dono. Se um worker levar mais de 5 s para mover um lote, dois workers podem
-  mover a mesma tarefa, o que gera uma cópia. As cópias não estragam o veredito, porque
-  os resultados são gravados por id, mas custam uma requisição a mais.
-- Uma exceção do próprio código, que não seja uma falha do site, deixa a tarefa
-  reservada, e ela volta pelo `XAUTOCLAIM`. Se o erro se repetir sempre, a tarefa fica
-  voltando até alguém corrigir. Ainda não há um limite de entregas.
-- As imagens do Prometheus e do Grafana no compose não estão com versão fixada.
-- A reserva de uma tarefa não é renovada enquanto ela roda. Ler o PDF de uma edição de
-  467 páginas levou 42 s, mais que o prazo padrão de 30 s: nesse caso outro worker pega a
-  mesma tarefa e baixa o PDF de novo. Na coleta real, o prazo foi de 3 min
-  (`FROTA_PRAZO_RESERVA_MS=180000`).
-- SIGPub: só se chega a uma edição por uma matéria dela. Uma edição do dia em que
-  nenhuma matéria aparece na busca nunca é baixada nem conferida.
-- SIGPub: os rótulos de edição aceitos são os vistos em 20/12/2026 (`4246` e
-  `4246a extraordinária`). Outro formato mata a listagem com `EstruturaDesconhecida`, de
-  propósito.
+- **Target site reader** ([`tests/test_notices.py`](tests/test_notices.py)): the HTML the
+  site itself generates, and mutations of it. First, middle and last row removed; `td`
+  turned into `th`; with and without `<tbody>`; table class changed; summary missing;
+  broken link; totals that contradict each other; a loose "no notices" phrase and block
+  form on a page with results; each detail field empty and missing; amount and date out of
+  format. No mutation comes out as a page read with fewer notices.
+- **Queue and pacing** ([`tests/test_queue.py`](tests/test_queue.py)): the same URL is not
+  published twice; a rescheduled task only comes back after its wait; a dead worker's task
+  goes to another; finishing the same task twice does not break the count; pacing holds
+  across workers; a 429 pauses the domain; 429s in a row lengthen the pause without
+  changing the pace; a burst of 429s counts once; the learned floor; without 429s, the
+  interval returns to the minimum.
+- **SIGPub** ([`tests/test_sigpub.py`](tests/test_sigpub.py)): real pages of the AMUPE
+  gazette, downloaded on 20/12/2026 (search, one day's listing, a two-page listing, an
+  empty search, articles, the whole extraordinary PDF and 4 pages of the regular one), and
+  mutations of them: first, middle and last card removed; a card with another class; empty
+  code; another day; another entity; summary missing; empty message with other wording and
+  loose on a page with results; article body and footer missing; edition, day and code
+  that do not match; unknown edition labels.
+- **End to end** ([`tests/test_end_to_end.py`](tests/test_end_to_end.py)): three workers
+  against the target site.
+  - Without faults and with transient faults: `ok`, and each item is compared field by
+    field with the data the site generated. The test also checks that the faults really
+    happened.
+  - Changed layout: `incomplete`.
+  - Permanent block: `error`.
+  - Empty site: `confirmed_empty`.
+  - A worker that dies holding the first page: `ok`, because the page is recovered.
+  - A listed notice that returns 404: `incomplete`.
+  - A site that answers 429 without `Retry-After` and bans whoever goes over the limit,
+    with all workers on the same IP: `ok` with `max_attempts` 2, and the 429s below half
+    of the good responses.
 
-## Licença
+## Next steps
+
+1. **A browser only when needed:** a Playwright pool for the pages plain HTTP cannot read
+   (a JavaScript challenge on the target site), with the reason for each escalation in the
+   metrics.
+2. **Kubernetes:** manifests for kind/k3d and KEDA scaling the workers by the stream length.
+3. **OpenTelemetry:** one trace per task, from claim to completion.
+4. **Other SIGPub associations:** the same source serves other states (`--association`),
+   but the edition labels and messages were only checked on AMUPE.
+
+## Known limitations
+
+- The `fleet:clock` lock, which moves scheduled tasks back to the stream, is deleted
+  without checking its owner. If a worker takes more than 5 s to move a batch, two workers
+  can move the same task, which creates a copy. Copies do not spoil the verdict, because
+  results are stored by id, but they cost one extra request.
+- An exception in our own code, as opposed to a failure of the site, leaves the task
+  claimed, and it comes back through `XAUTOCLAIM`. If the error always repeats, the task
+  keeps coming back until someone fixes it. There is no delivery limit yet.
+- The Prometheus and Grafana images in compose are not pinned to a version.
+- A task's claim is not renewed while it runs. Reading the PDF of a 467-page edition took
+  42 s, more than the default 30 s timeout: in that case another worker takes the same task
+  and downloads the PDF again. In the real run the timeout was 3 min
+  (`FLEET_CLAIM_TIMEOUT_MS=180000`).
+- SIGPub: an edition is only reached through one of its articles. An edition of the day
+  none of whose articles shows up in the search is never downloaded nor checked.
+- SIGPub: the accepted edition labels are the ones seen on 20/12/2026 (`4246` and
+  `4246a extraordinária`). Any other format kills the listing with `UnknownStructure`, on
+  purpose.
+
+## License
 
 MIT.

@@ -1,6 +1,6 @@
 {
-  "uid": "frota",
-  "title": "Frota de coleta",
+  "uid": "fleet",
+  "title": "Scraping fleet",
   "schemaVersion": 39,
   "refresh": "5s",
   "time": { "from": "now-15m", "to": "now" },
@@ -8,59 +8,59 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Requisições por segundo, por resultado",
+      "title": "Requests per second, by result",
       "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "sum by (resultado) (rate(frota_requisicoes_total[30s]))", "legendFormat": "{{resultado}}" }
+        { "refId": "A", "expr": "sum by (result) (rate(fleet_requests_total[30s]))", "legendFormat": "{{result}}" }
       ]
     },
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Tarefas por segundo, por desfecho",
+      "title": "Tasks per second, by outcome",
       "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "sum by (tipo, desfecho) (rate(frota_tarefas_total[30s]))", "legendFormat": "{{tipo}} {{desfecho}}" }
+        { "refId": "A", "expr": "sum by (kind, outcome) (rate(fleet_tasks_total[30s]))", "legendFormat": "{{kind}} {{outcome}}" }
       ]
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Tarefas pendentes na fila",
+      "title": "Tasks pending in the queue",
       "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [ { "refId": "A", "expr": "max(frota_fila_pendentes)", "legendFormat": "pendentes" } ]
+      "targets": [ { "refId": "A", "expr": "max(fleet_queue_pending)", "legendFormat": "pending" } ]
     },
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Páginas que não puderam ser lidas inteiras, por classe",
+      "title": "Pages that could not be read in full, by error class",
       "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "sum by (classe) (rate(frota_falhas_leitura_total[30s]))", "legendFormat": "{{classe}}" }
+        { "refId": "A", "expr": "sum by (error_class) (rate(fleet_read_errors_total[30s]))", "legendFormat": "{{error_class}}" }
       ]
     },
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Latência p95 das requisições (s)",
+      "title": "Request latency p95 (s)",
       "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(frota_latencia_segundos_bucket[1m])))", "legendFormat": "p95" }
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(fleet_latency_seconds_bucket[1m])))", "legendFormat": "p95" }
       ]
     },
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Espera pela vez no domínio p95 (s)",
+      "title": "Wait for the domain's turn p95 (s)",
       "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(frota_espera_ritmo_segundos_bucket[1m])))", "legendFormat": "p95" }
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(fleet_pacing_wait_seconds_bucket[1m])))", "legendFormat": "p95" }
       ]
     }
   ]

@@ -1,0 +1,29 @@
+{
+  "run": "20261220T202624Z-5623",
+  "status": "ok",
+  "reason": "announced = listed = detailed = 567 in 193 groups, equal to the 567 ids of 2 independent checks",
+  "source": "sigpub",
+  "params": {
+    "association": "amupe",
+    "day": "2026-12-17"
+  },
+  "created_at": "2026-12-20T20:26:24+00:00",
+  "groups": 193,
+  "announced_total": 567,
+  "listed": 567,
+  "detailed": 567,
+  "groups_without_total": [],
+  "mismatched_groups": {},
+  "missing_detail": [],
+  "details_not_listed": [],
+  "checks": {
+    "expected": 2,
+    "read": 2,
+    "ids": 567
+  },
+  "in_check_not_in_listing": [],
+  "in_listing_not_in_check": [],
+  "open_tasks": 0,
+  "dead_tasks": 0,
+  "dead_by_reason": {}
+}

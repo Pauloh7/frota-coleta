@@ -3,22 +3,22 @@ services:
     image: redis:7-alpine
     ports: ["6379:6379"]
 
-  alvo:
+  target:
     build: .
-    command: ["python", "-m", "uvicorn", "alvo.app:app", "--host", "0.0.0.0", "--port", "8001", "--log-level", "warning"]
+    command: ["python", "-m", "uvicorn", "target_site.app:app", "--host", "0.0.0.0", "--port", "8001", "--log-level", "warning"]
     environment:
-      ALVO_QUANTIDADE: "${ALVO_QUANTIDADE:-1234}"
-      ALVO_FALHAS: "${ALVO_FALHAS:-{}}"
+      TARGET_COUNT: "${TARGET_COUNT:-1234}"
+      TARGET_FAULTS: "${TARGET_FAULTS:-{}}"
     ports: ["8001:8001"]
 
   worker:
     build: .
-    depends_on: [redis, alvo]
+    depends_on: [redis, target]
     environment:
-      FROTA_REDIS_URL: redis://redis:6379/0
-      FROTA_METRICAS_PORTA: "9100"
-      FROTA_CONCORRENCIA: "8"
-      FROTA_INTERVALO_DOMINIO_MS: "${FROTA_INTERVALO_DOMINIO_MS:-10}"
+      FLEET_REDIS_URL: redis://redis:6379/0
+      FLEET_METRICS_PORT: "9100"
+      FLEET_CONCURRENCY: "8"
+      FLEET_DOMAIN_INTERVAL_MS: "${FLEET_DOMAIN_INTERVAL_MS:-10}"
     deploy:
       replicas: ${WORKERS:-3}
 

@@ -1,6 +1,6 @@
 apiVersion: 1
 providers:
-  - name: frota
+  - name: fleet
     type: file
     options:
       path: /etc/grafana/provisioning/dashboards

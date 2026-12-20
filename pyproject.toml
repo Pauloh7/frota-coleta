@@ -3,12 +3,12 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["frota*", "alvo*"]
+include = ["fleet*", "target_site*"]
 
 [project]
 name = "frota-coleta"
 version = "0.1.0"
-description = "Coleta distribuída que prova que deu certo: fila em Redis Streams, workers async, ritmo por domínio e veredito de completude."
+description = "Distributed scraping that proves it got everything: Redis Streams queue, async workers, per-domain adaptive pacing and a completeness verdict."
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [

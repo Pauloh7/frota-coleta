@@ -2,8 +2,8 @@ global:
   scrape_interval: 5s
 
 scrape_configs:
-  - job_name: frota
-    # Cada réplica do serviço `worker` é um registro A do nome `worker` na rede do compose.
+  - job_name: fleet
+    # Each replica of the `worker` service is an A record of the name `worker` on the compose network.
     dns_sd_configs:
       - names: ["worker"]
         type: A

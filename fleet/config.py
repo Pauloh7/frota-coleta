@@ -1,0 +1,56 @@
+"""Configuration read from the environment, with defaults for running locally."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+
+def _int(name: str, default: int) -> int:
+    return int(os.environ.get(name, default))
+
+
+def _float(name: str, default: float) -> float:
+    return float(os.environ.get(name, default))
+
+
+@dataclass(frozen=True)
+class Config:
+    # 127.0.0.1 and not localhost: on Windows the async client tries ::1 first, and the
+    # Docker Desktop IPv6 forward does not answer (timeout, measured on 20/12/2026).
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    # Minimum interval between two requests to the same domain, across the whole fleet.
+    domain_interval_ms: int = 50
+    # Ceiling of the adaptive interval, which doubles on each 429 (see pacing.py).
+    max_interval_ms: int = 30_000
+    # Fleet pause on a 429 without Retry-After: starts here and doubles on each 429 in a row.
+    pause_429_s: float = 30.0
+    max_pause_429_s: float = 1800.0  # diariomunicipal.com.br bans lasted 15 to 30 min (20/12/2026)
+    max_attempts: int = 5
+    # A 429 does not use up an attempt (the problem is the site, not the task), but has its own cap.
+    max_deferrals: int = 40
+    backoff_base_s: float = 0.5
+    backoff_max_s: float = 30.0
+    # A task claimed and not acknowledged after this goes to another worker (the worker died).
+    claim_timeout_ms: int = 30_000
+    concurrency: int = 8
+    timeout_s: float = 20.0
+    metrics_port: int = 0  # 0 = do not expose /metrics
+
+    @classmethod
+    def from_env(cls) -> Config:
+        return cls(
+            redis_url=os.environ.get("FLEET_REDIS_URL", cls.redis_url),
+            domain_interval_ms=_int("FLEET_DOMAIN_INTERVAL_MS", cls.domain_interval_ms),
+            max_interval_ms=_int("FLEET_MAX_INTERVAL_MS", cls.max_interval_ms),
+            pause_429_s=_float("FLEET_PAUSE_429_S", cls.pause_429_s),
+            max_pause_429_s=_float("FLEET_MAX_PAUSE_429_S", cls.max_pause_429_s),
+            max_attempts=_int("FLEET_MAX_ATTEMPTS", cls.max_attempts),
+            max_deferrals=_int("FLEET_MAX_DEFERRALS", cls.max_deferrals),
+            backoff_base_s=_float("FLEET_BACKOFF_BASE_S", cls.backoff_base_s),
+            backoff_max_s=_float("FLEET_BACKOFF_MAX_S", cls.backoff_max_s),
+            claim_timeout_ms=_int("FLEET_CLAIM_TIMEOUT_MS", cls.claim_timeout_ms),
+            concurrency=_int("FLEET_CONCURRENCY", cls.concurrency),
+            timeout_s=_float("FLEET_TIMEOUT_S", cls.timeout_s),
+            metrics_port=_int("FLEET_METRICS_PORT", cls.metrics_port),
+        )
