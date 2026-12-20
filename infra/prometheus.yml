@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: frota
+    # Cada réplica do serviço `worker` é um registro A do nome `worker` na rede do compose.
+    dns_sd_configs:
+      - names: ["worker"]
+        type: A
+        port: 9100

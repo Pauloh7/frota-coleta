@@ -1,0 +1,29 @@
+{
+  "execucao": "20261220T202624Z-5623",
+  "situacao": "ok",
+  "motivo": "anunciado = listados = detalhados = 567 em 193 grupos, igual aos 567 ids de 2 conferências independentes",
+  "fonte": "sigpub",
+  "parametros": {
+    "associacao": "amupe",
+    "dia": "2026-12-17"
+  },
+  "criada_em": "2026-12-20T20:26:24+00:00",
+  "grupos": 193,
+  "total_anunciado": 567,
+  "listados": 567,
+  "detalhados": 567,
+  "grupos_sem_anuncio": [],
+  "grupos_divergentes": {},
+  "faltam_detalhe": [],
+  "detalhes_fora_da_listagem": [],
+  "conferencias": {
+    "esperadas": 2,
+    "lidas": 2,
+    "ids": 567
+  },
+  "na_conferencia_e_nao_na_listagem": [],
+  "na_listagem_e_nao_na_conferencia": [],
+  "tarefas_abertas": 0,
+  "tarefas_mortas": 0,
+  "mortas_por_motivo": {}
+}

@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8"/><script type="text/javascript">(window.NREUM||(NREUM={})).init={"ajax":{"deny_list":["bam.nr-data.net"]},"feature_flags":["rum_v2"]};(window.NREUM||(NREUM={})).loader_config={"licenseKey":"0f2031a664","applicationID":"67094569","browserID":"67094618"};;/*! For license information please see nr-loader-rum-1.325.1.min.js.LICENSE.txt */
+(()=>{var e={8122(e,t,r){"use strict";r.d(t,{a:()=>i});var n=r(944);function i(e,t){try{if(!e||"object"!=typeof e)return(0,n.R)(3);if(!t||"object"!=typeof t)return(0,n.R)(4);const r=Object.create(Object.getPrototypeOf(t),Object.getOwnPropertyDescriptors(t)),a=0===Object.keys(r).length?e:r;for(let s in a)if(void 0!==e[s])try{if(null===e[s]){r[s]=null;continue}Array.isArray(e[s])&&Array.isArray(t[s])?r[s]=Array.from(new Set([...e[s],...t[s]])):e[s]instanceof Map||e[s]instanceof Set||e[s]instanceof Date||e[s]instanceof RegExp?r[s]=e[s]:"object"==typeof e[s]&&null!==t[s]&&"object"==typeof t[s]?r[s]=i(e[s],t[s]):r[s]=e[s]}catch(e){r[s]||(0,n.R)(1,e)}return r}catch(e){(0,n.R)(2,e)}}},2555(e,t,r){"use strict";r.d(t,{f:()=>s});var n=r(384),i=r(8122);const a={beacon:n.NT.beacon,errorBeacon:n.NT.errorBeacon,licenseKey:void 0,applicationID:void 0,sa:void 0,queueTime:void 0,applicationTime:void 0,ttGuid:void 0,user:void 0,account:void 0,product:void 0,extra:void 0,jsAttributes:{},userAttributes:void 0,atts:void 0,transactionName:void 0,tNamePlain:void 0};function s(e){try{return!!e.licenseKey&&!!e.errorBeacon&&!!e.applicationID}catch(e){return!1}}r.d(t,["D",0,e=>(0,i.a)(e,a)])},7699(e,t,r){"use strict";var n=r(860);const i=1e6,a={[n.K7.logging]:!0,[n.K7.genericEvents]:!0,[n.K7.jserrors]:!0,[n.K7.ajax]:!0};r.d(t,["It",0,i,"KC",0,a,"qh",0,"SESSION_ERROR","zd",0,5e5])},9324(e,t,r){"use strict";r.d(t,["xv",0,"1.325.1"])},981(e,t,r){"use strict";r.d(t,["R",0,{AJAX:"AjaxRequest",PA:"PageAction",UA:"UserAction",BP:"BrowserPerformance",WS:"WebSocket",SPV:"SecurityPolicyViolation",JSE:"JavaScriptError",LOG:"Log",PVE:"PageView",PVT:"PageViewTiming",SR:"SessionReplay",ST:"SessionTrace",BI:"BrowserInteraction"}])},6154(e,t,r){"use strict";var n=r(1863);const i="undefined"!=typeof window&&!!window.document,a="undefined"!=typeof WorkerGlobalScope&&("undefined"!=typeof self&&self instanceof WorkerGlobalScope&&self.navigator instanceof WorkerNavigator||"undefined"!=typeof globalThis&&globalThis instanceof WorkerGlobalScope&&globalThis.navigator instanceof WorkerNavigator),s=i?window:"undefined"!=typeof WorkerGlobalScope&&("undefined"!=typeof self&&self instanceof WorkerGlobalScope&&self||"undefined"!=typeof globalThis&&globalThis instanceof WorkerGlobalScope&&globalThis),o=Boolean("hidden"===s?.document?.visibilityState),c=""+s?.location,u=/iPad|iPhone|iPod/.test(s.navigator?.userAgent),d=u&&"undefined"==typeof SharedWorker,l=((()=>{const e=s.navigator?.userAgent?.match(/Firefox[/\s](\d+\.\d+)/);Array.isArray(e)&&e.length>=2&&e[1]})(),Date.now()-(0,n.t)());r.d(t,["OF",0,u,"RI",0,i,"WN",0,l,"bv",0,a,"gm",0,s,"m",0,c,"mw",0,o,"sb",0,d,"zk",0,()=>{const e=s?.performance?.getEntriesByType?.("navigation")?.[0];if(e&&e.responseStart>0&&e.responseStart<s.performance.now())return e}])},3241(e,t,r){"use strict";r.d(t,{W:()=>i});var n=r(6154);function i(e={}){try{n.gm.dispatchEvent(new CustomEvent("newrelic",{detail:e}))}catch(e){}}},1687(e,t,r){"use strict";r.d(t,{Ak:()=>o,Ze:()=>u,x3:()=>c});var n=r(3241),i=r(3606),a=r(860),s=r(2646);function o(e,t){if(!e)return;const r={staged:!1,priority:a.P3[t]||0};e.runtime.drainRegistry.get(t)||e.runtime.drainRegistry.set(t,r)}function c(e,t){if(!e)return;const r=e.runtime.drainRegistry;r&&(r.get(t)&&r.delete(t),l(e,t,!1),r.size&&d(e))}function u(e,t="feature",r=!1){if(e){if(!e.runtime.drainRegistry.get(t)||r)return l(e,t);e.runtime.drainRegistry.get(t).staged=!0,d(e)}}function d(e){if(!e)return;const t=Array.from(e.runtime.drainRegistry);t.every(([e,t])=>t.staged)&&(t.sort((e,t)=>e[1].priority-t[1].priority),t.forEach(([t])=>{e.runtime.drainRegistry.delete(t),l(e,t)}))}function l(e,t,r=!0){if(!e)return;const a=e.ee,o=i.i.handlers;if(a&&!a.aborted&&a.backlog&&o){if((0,n.W)({type:"lifecycle",name:"drain",feature:t}),r){const e=a.backlog[t],r=o[t];if(r){for(let t=0;e&&t<e.length;++t)f(e[t],r);Object.entries(r).forEach(([e,t])=>{Object.values(t||{}).forEach(t=>{t[0]?.on&&t[0].context()instanceof s.y&&!t[0].listeners(e).includes(t[1])&&t[0].on(e,t[1])})})}}a.isolatedBacklog||delete o[t],a.backlog[t]=null,a.emit("drain-"+t,[])}}function f(e,t){var r=e[1];Object.values(t[r]||{}).forEach(t=>{var r=e[0];if(t[0]===r){var n=t[1],i=e[3],a=e[2];n.apply(i,a)}})}},7836(e,t,r){"use strict";var n=r(384),i=r(8990),a=r(2646),s=r(5607);const o="nr@context:".concat(s.W),c=function e(t,r){var n={},s={},d={},l=!1;try{l=16===r.length&&u.initializedAgents?.[r]?.runtime.isolatedBacklog}catch(e){}var f={on:p,addEventListener:p,removeEventListener:function(e,t){var r=n[e];if(!r)return;for(var i=0;i<r.length;i++)r[i]===t&&r.splice(i,1)},emit:function(e,r,n,i,a){!1!==a&&(a=!0);if(c.aborted&&!i)return;t&&a&&t.emit(e,r,n);var o=g(n);m(e).forEach(e=>{e.apply(o,r)});var u=v()[s[e]];u&&u.push([f,e,r,o]);return o},get:h,listeners:m,context:g,buffer:function(e,t){const r=v();if(t=t||"feature",f.aborted)return;Object.entries(e||{}).forEach(([e,n])=>{s[n]=t,t in r||(r[t]=[])})},abort:function(){f._aborted=!0,Object.keys(f.backlog).forEach(e=>{delete f.backlog[e]})},isBuffering:function(e){return!!v()[s[e]]},debugId:r,backlog:l?{}:t&&"object"==typeof t.backlog?t.backlog:{},isolatedBacklog:l};return Object.defineProperty(f,"aborted",{get:()=>{let e=f._aborted||!1;return e||(t&&(e=t.aborted),e)}}),f;function g(e){return e&&e instanceof a.y?e:e?(0,i.I)(e,o,()=>new a.y(o)):new a.y(o)}function p(e,t){n[e]=m(e).concat(t)}function m(e){return n[e]||[]}function h(t){return d[t]=d[t]||e(f,t)}function v(){return f.backlog}}(void 0,"globalEE"),u=(0,n.Zm)();u.ee||(u.ee=c),r.d(t,["P",0,o,"ee",0,c])},2646(e,t,r){"use strict";r.d(t,{y:()=>n});class n{constructor(e){this.contextId=e}}},9908(e,t,r){"use strict";r.d(t,{d:()=>n,p:()=>i});var n=r(7836).ee.get("handle");function i(e,t,r,i,a){a?(a.buffer([e],i),a.emit(e,t,r)):(n.buffer([e],i),n.emit(e,t,r))}},3606(e,t,r){"use strict";r.d(t,{i:()=>a});var n=r(9908);a.on=s;var i=a.handlers={};function a(e,t,r,a){s(a||n.d,i,e,t,r)}function s(e,t,r,i,a){a||(a="feature"),e||(e=n.d);var s=t[a]=t[a]||{};(s[r]=s[r]||[]).push([e,i])}},3878(e,t,r){"use strict";function n(e,t){return{capture:e,passive:!1,signal:t}}function i(e,t,r=!1,i){window.addEventListener(e,t,n(r,i))}function a(e,t,r=!1,i){document.addEventListener(e,t,n(r,i))}r.d(t,{DD:()=>a,jT:()=>n,sp:()=>i})},5607(e,t,r){"use strict";const n=(0,r(9566).bz)();r.d(t,["W",0,n])},9566(e,t,r){"use strict";r.d(t,{LA:()=>s,bz:()=>a});var n=r(6154);function i(e,t){return e?15&e[t]:16*Math.random()|0}function a(){const e=n.gm?.crypto||n.gm?.msCrypto;let t,r=0;return e&&e.getRandomValues&&(t=e.getRandomValues(new Uint8Array(30))),"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".split("").map(e=>"x"===e?i(t,r++).toString(16):"y"===e?(3&i()|8).toString(16):e).join("")}function s(e){const t=n.gm?.crypto||n.gm?.msCrypto;let r,a=0;t&&t.getRandomValues&&(r=t.getRandomValues(new Uint8Array(e)));const s=[];for(var o=0;o<e;o++)s.push(i(r,a++).toString(16));return s.join("")}},2614(e,t,r){"use strict";r.d(t,["BB",0,18e5,"Wt",0,"NRBA_SESSION::","iL",0,{SAME_TAB:"same-tab",CROSS_TAB:"cross-tab"},"tS",0,{STARTED:"session-started",PAUSE:"session-pause",RESET:"session-reset",RESUME:"session-resume",UPDATE:"session-update"},"wk",0,144e5])},1863(e,t,r){"use strict";function n(){return Math.floor(performance.now())}r.d(t,{t:()=>n})},944(e,t,r){"use strict";r.d(t,{R:()=>i});var n=r(3241);function i(e,t){"function"==typeof console.debug&&(console.debug("New Relic Warning: https://github.com/newrelic/newrelic-browser-agent/blob/main/docs/warning-codes.md#".concat(e),t),(0,n.W)({drained:null,type:"data",name:"warn",feature:"warn",data:{code:e,secondary:t}}))}},8990(e,t,r){"use strict";r.d(t,{I:()=>i});var n=Object.prototype.hasOwnProperty;function i(e,t,r){if(n.call(e,t))return e[t];var i=r();if(Object.defineProperty&&Object.keys)try{return Object.defineProperty(e,t,{value:i,writable:!0,enumerable:!1}),i}catch(e){}return e[t]=i,i}},6389(e,t,r){"use strict";function n(e,t=500,r={}){const n=r?.leading||!1;let i;return(...r)=>{n&&void 0===i&&(e.apply(this,r),i=setTimeout(()=>{i=clearTimeout(i)},t)),n||(clearTimeout(i),i=setTimeout(()=>{e.apply(this,r)},t))}}function i(e){let t=!1;return(...r)=>{t||(t=!0,e.apply(this,r))}}r.d(t,{J:()=>i,s:()=>n})},1910(e,t,r){"use strict";r.d(t,{i:()=>a});var n=r(944);const i=new Map;function a(...e){return e.every(e=>{if(i.has(e))return i.get(e);const t="function"==typeof e?e.toString():"",r=t.includes("[native code]"),a=t.includes("nrWrapper");return r||a||(0,n.R)(64,e?.name||t),i.set(e,r),r})}},5289(e,t,r){"use strict";r.d(t,{GG:()=>s,Qr:()=>c,sB:()=>o});var n=r(3878),i=r(6389);function a(){return"undefined"==typeof document||"complete"===document.readyState}function s(e,t){if(a())return e();const r=(0,i.J)(e),s=setInterval(()=>{a()&&(clearInterval(s),r())},500);(0,n.sp)("load",r,t)}function o(e){if(a())return e();(0,n.DD)("DOMContentLoaded",e)}function c(e){if(a())return e();(0,n.sp)("popstate",e)}},384(e,t,r){"use strict";r.d(t,{Zm:()=>c,bQ:()=>d,dV:()=>u,pV:()=>l});var n=r(6154),i=r(1863),a=r(944),s=r(1910);const o={beacon:"bam.nr-data.net",errorBeacon:"bam.nr-data.net"};function c(){return n.gm.NREUM||(n.gm.NREUM={}),void 0===n.gm.newrelic&&(n.gm.newrelic=n.gm.NREUM),n.gm.NREUM}function u(){let e=c();return e.o||(e.o={ST:n.gm.setTimeout,SI:n.gm.setImmediate||n.gm.setInterval,CT:n.gm.clearTimeout,XHR:n.gm.XMLHttpRequest,REQ:n.gm.Request,EV:n.gm.Event,PR:n.gm.Promise,MO:n.gm.MutationObserver,FETCH:n.gm.fetch,WS:n.gm.WebSocket},(0,s.i)(...Object.values(e.o))),e}function d(e,t){let r=c();r.initializedAgents??={},t.initializedAt={ms:(0,i.t)(),date:new Date},r.initializedAgents[e]=t,2===Object.keys(r.initializedAgents).length&&(0,a.R)(69)}function l(){return function(){let e=c();const t=e.info||{};e.info={beacon:o.beacon,errorBeacon:o.errorBeacon,...t}}(),function(){let e=c();const t=e.init||{};e.init={...t}}(),u(),function(){let e=c();const t=e.loader_config||{};e.loader_config={...t}}(),c()}r.d(t,["NT",0,o])},2843(e,t,r){"use strict";r.d(t,{G:()=>a,u:()=>i});var n=r(3878);function i(e,t=!1,r,i){(0,n.DD)("visibilitychange",function(){if(t)return void("hidden"===document.visibilityState&&e());e(document.visibilityState)},r,i)}function a(e,t,r){(0,n.sp)("pagehide",e,t,r)}},9300(e,t,r){"use strict";r(860).K7.ajax;r.d(t,["mo",0,{NONE:"none",FAILURES:"failures",ALL:"all"}])},3969(e,t,r){"use strict";const n=r(860).K7.metrics;r.d(t,["TZ",0,n,"XG",0,"storeEventMetrics","xV",0,"storeSupportabilityMetrics"])},6630(e,t,r){"use strict";const n=r(860).K7.pageViewEvent;r.d(t,["T",0,n])},782(e,t,r){"use strict";const n=r(860).K7.pageViewTiming;r.d(t,["T",0,n])},4234(e,t,r){"use strict";r.d(t,{W:()=>i});var n=r(1687);class i{constructor(e,t){this.agentRef=e,this.ee=e?.ee,this.featureName=t,this.blocked=!1}deregisterDrain(){(0,n.x3)(this.agentRef,this.featureName)}}},7767(e,t,r){"use strict";var n=r(6154);r.d(t,["V",0,e=>n.RI&&!0===e?.privacy.cookies_enabled])},8362(e,t,r){"use strict";r.d(t,{d:()=>a});var n=r(9566),i=r(1741);class a extends i.W{agentIdentifier=(0,n.LA)(16)}},1741(e,t,r){"use strict";r.d(t,{W:()=>a});var n=r(944),i=r(4261);class a{#e(e,...t){if(this[e]!==a.prototype[e])return this[e](...t);(0,n.R)(35,e)}addPageAction(e,t){return this.#e(i.hG,e,t)}register(e){return this.#e(i.eY,e)}recordCustomEvent(e,t){return this.#e(i.fF,e,t)}setPageViewName(e,t){return this.#e(i.Fw,e,t)}setCustomAttribute(e,t,r){return this.#e(i.cD,e,t,r)}noticeError(e,t){return this.#e(i.o5,e,t)}setUserId(e,t=!1){return this.#e(i.Dl,e,t)}setApplicationVersion(e){return this.#e(i.nb,e)}setErrorHandler(e){return this.#e(i.bt,e)}addRelease(e,t){return this.#e(i.k6,e,t)}log(e,t){return this.#e("log",e,t)}start(){return this.#e("start")}finished(e){return this.#e(i.BL,e)}recordReplay(){return this.#e(i.CH)}pauseReplay(){return this.#e(i.Tb)}addToTrace(e){return this.#e(i.U2,e)}setCurrentRouteName(e){return this.#e(i.PA,e)}interaction(e){return this.#e(i.dT,e)}wrapLogger(e,t,r){return this.#e(i.Wb,e,t,r)}measure(e,t){return this.#e(i.V1,e,t)}consent(e){return this.#e(i.Pv,e)}}},4261(e,t,r){"use strict";r.d(t,["BL",0,"finished","CH",0,"recordReplay","Dl",0,"setUserId","Fw",0,"setPageViewName","PA",0,"setCurrentRouteName","Pv",0,"consent","Tb",0,"pauseReplay","U2",0,"addToTrace","V1",0,"measure","Wb",0,"wrapLogger","bt",0,"setErrorHandler","cD",0,"setCustomAttribute","dT",0,"interaction","eY",0,"register","fF",0,"recordCustomEvent","hG",0,"addPageAction","k6",0,"addRelease","nb",0,"setApplicationVersion","o5",0,"noticeError"])},1738(e,t,r){"use strict";r.d(t,{U:()=>l,Y:()=>d});var n=r(3241),i=r(9908),a=r(1863),s=r(944),o=r(3969),c=r(8362),u=r(860);function d(e,t,r,a){const d=a||r;!d||d[e]&&d[e]!==c.d.prototype[e]||(d[e]=function(){(0,i.p)(o.xV,["API/"+e+"/called"],void 0,u.K7.metrics,r.ee),(0,n.W)({drained:!!r.runtime?.activatedFeatures,type:"data",name:"api",feature:"api-"+e,data:{}});try{return t.apply(this,arguments)}catch(e){(0,s.R)(23,e)}})}function l(e,t,r,n,s){const o=e.info;null===r?delete o.jsAttributes[t]:o.jsAttributes[t]=r,(s||null===r)&&(0,i.p)("api-"+n,[(0,a.t)(),t,r],void 0,"session",e.ee)}},8374(e,t,r){r.nc=(()=>{try{return document?.currentScript?.nonce}catch(e){}return""})()},860(e,t,r){"use strict";const n="events",i="jserrors",a="browser/blobs",s="browser/logs",o={ajax:"ajax",genericEvents:"generic_events",jserrors:i,logging:"logging",metrics:"metrics",pageAction:"page_action",pageViewEvent:"page_view_event",pageViewTiming:"page_view_timing",sessionReplay:"session_replay",sessionTrace:"session_trace",softNav:"soft_navigations"},c={[o.pageViewEvent]:1,[o.pageViewTiming]:2,[o.metrics]:3,[o.jserrors]:4,[o.softNav]:5,[o.ajax]:6,[o.sessionTrace]:7,[o.sessionReplay]:8,[o.logging]:9,[o.genericEvents]:10},u={[o.pageViewEvent]:"rum",[o.pageViewTiming]:n,[o.ajax]:n,[o.softNav]:n,[o.metrics]:i,[o.jserrors]:i,[o.sessionTrace]:a,[o.sessionReplay]:a,[o.logging]:s,[o.genericEvents]:"ins"};r.d(t,["$J",0,u,"K7",0,o,"P3",0,c,"XX",0,i,"Yy",0,s,"df",0,a,"hg",0,"connect"])}};const t={};function r(n){const i=t[n];if(void 0!==i)return i.exports;const a=t[n]={exports:{}};return e[n](a,a.exports,r),a.exports}r.m=e,r.d=(e,t)=>{if(Array.isArray(t))for(var n=0;n<t.length;){var i=t[n++],a=t[n++];r.o(e,i)?0===a&&n++:0===a?Object.defineProperty(e,i,{enumerable:!0,value:t[n++]}):Object.defineProperty(e,i,{enumerable:!0,get:a})}else for(var i in t)r.o(t,i)&&!r.o(e,i)&&Object.defineProperty(e,i,{enumerable:!0,get:t[i]})},r.f={},r.e=e=>Promise.all(Object.keys(r.f).reduce((t,n)=>(r.f[n](e,t),t),[])),r.u=e=>"nr-rum-1.325.1.min.js",r.o=(e,t)=>Object.prototype.hasOwnProperty.call(e,t),(()=>{const e={},t="NRBA-1.325.1.PROD:";r.l=(n,i,a,s)=>{if(e[n])return void e[n].push(i);let o,c;if(void 0!==a){const e=document.getElementsByTagName("script");for(var u=0;u<e.length;u++){const r=e[u];if(r.getAttribute("src")==n||r.getAttribute("data-webpack")==t+a){o=r;break}}}if(!o){c=!0;var d={296:"sha512-FxY6E0MOfeRPFG1pHA6qb5mEPqfCtHhDyhuGRiQk9WiRBL3vWBDpwHgQ59hWD8O//YMQSsanoWBW+C6nM3Tf8w=="};o=document.createElement("script"),o.charset="utf-8",r.nc&&o.setAttribute("nonce",r.nc),o.setAttribute("data-webpack",t+a),o.src=n,0!==o.src.indexOf(window.location.origin+"/")&&(o.crossOrigin="anonymous"),d[s]&&(o.integrity=d[s])}e[n]=[i];const l=(t,r)=>{o.onerror=o.onload=null,clearTimeout(f);const i=e[n];if(delete e[n],o.parentNode?.removeChild(o),i?.forEach(e=>e(r)),t)return t(r)},f=setTimeout(l.bind(null,void 0,{type:"timeout",target:o}),12e4);o.onerror=l.bind(null,o.onerror),o.onload=l.bind(null,o.onload),c&&document.head.appendChild(o)}})(),r.r=e=>{Symbol.toStringTag&&Object.defineProperty(e,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(e,"__esModule",{value:!0})},r.p="https://js-agent.newrelic.com/",(()=>{const e={374:0,840:0};r.f.j=(t,n)=>{let i=r.o(e,t)?e[t]:void 0;if(0!==i)if(i)n.push(i[2]);else{const a=new Promise((r,n)=>i=e[t]=[r,n]);n.push(i[2]=a);const s=r.p+r.u(t),o=new Error,c=n=>{if(r.o(e,t)&&(i=e[t],0!==i&&(e[t]=void 0),i)){const e=n&&("load"===n.type?"missing":n.type),r=n&&n.target&&n.target.src;o.message="Loading chunk "+t+" failed: ("+e+": "+r+")",o.name="ChunkLoadError",o.type=e,o.request=r,i[1](o)}};r.l(s,c,"chunk-"+t,t)}};const t=(t,n)=>{let[i,a,s]=n;var o,c,u=0;if(i.some(t=>0!==e[t])){for(o in a)r.o(a,o)&&(r.m[o]=a[o]);if(s)s(r)}for(t&&t(n);u<i.length;u++)c=i[u],r.o(e,c)&&e[c]&&e[c][0](),e[c]=0},n=self["webpackChunk:NRBA-1.325.1.PROD"]=self["webpackChunk:NRBA-1.325.1.PROD"]||[];n.forEach(t.bind(null,0)),n.push=t.bind(null,n.push.bind(n))})(),(()=>{"use strict";r(8374);var e=r(8362),t=r(860);const n=Object.values(t.K7);var i=r(384),a=r(1741);var s=r(2555),o=r(981);t.K7.genericEvents,o.R.PA,o.R.UA,o.R.BP;const c={RESOURCES:"experimental.resources",REGISTER:"register"};var u=r(9300);const d=e=>{if(!e||"string"!=typeof e)return!1;try{document.createDocumentFragment().querySelector(e)}catch{return!1}return!0};var l=r(2614),f=r(944),g=r(8122);const p="[data-nr-mask]",m=e=>(0,g.a)(e,(()=>{const e={feature_flags:[],experimental:{register:!1,resources:!1,iframe_bridge:!1,iframe_domains:[]},mask_selector:"*",block_selector:"[data-nr-block]",mask_input_options:{color:!1,date:!1,"datetime-local":!1,email:!1,month:!1,number:!1,range:!1,search:!1,tel:!1,text:!1,time:!1,url:!1,week:!1,textarea:!1,select:!1,password:!0}};return{ajax:{deny_list:void 0,block_internal:!0,enabled:!0,autoStart:!0,capture_payloads:u.mo.NONE},api:{register:{get enabled(){return e.feature_flags.includes(c.REGISTER)||e.experimental.register},set enabled(t){e.experimental.register=t},duplicate_data_to_container:!1,get allow_iframe_bridge(){return e.feature_flags.includes(c.IFRAME_BRIDGE)||e.experimental.iframe_bridge},set allow_iframe_bridge(t){e.experimental.iframe_bridge=t},get iframe_domains(){return e.experimental.iframe_domains},set iframe_domains(t){Array.isArray(t)?e.experimental.iframe_domains=t:(0,f.R)(1,t)}}},browser_consent_mode:{enabled:!1},distributed_tracing:{enabled:void 0,exclude_newrelic_header:void 0,cors_use_newrelic_header:void 0,cors_use_tracecontext_headers:void 0,allowed_origins:void 0},get feature_flags(){return e.feature_flags},set feature_flags(t){e.feature_flags=t},generic_events:{enabled:!0,autoStart:!0},harvest:{interval:30},jserrors:{enabled:!0,autoStart:!0},logging:{enabled:!0,autoStart:!0},metrics:{enabled:!0,autoStart:!0},obfuscate:void 0,page_action:{enabled:!0},page_view_event:{enabled:!0,autoStart:!0},page_view_timing:{enabled:!0,autoStart:!0},performance:{capture_marks:!1,capture_measures:!1,capture_detail:!0,resources:{get enabled(){return e.feature_flags.includes(c.RESOURCES)||e.experimental.resources},set enabled(t){e.experimental.resources=t},asset_types:[],first_party_domains:[],ignore_newrelic:!0}},privacy:{cookies_enabled:!0},proxy:{assets:void 0,beacon:void 0},session:{expiresMs:l.wk,inactiveMs:l.BB},session_replay:{autoStart:!0,enabled:!1,preload:!1,collect_fonts:!1,inline_images:!1,fix_stylesheets:!0,mask_all_inputs:!0,get mask_text_selector(){return e.mask_selector},set mask_text_selector(t){d(t)?e.mask_selector="".concat(t,",").concat(p):""===t||null===t?e.mask_selector=p:(0,f.R)(5,t)},get block_class(){return"nr-block"},get ignore_class(){return"nr-ignore"},get mask_text_class(){return"nr-mask"},get block_selector(){return e.block_selector},set block_selector(t){d(t)?e.block_selector+=",".concat(t):""!==t&&(0,f.R)(6,t)},get mask_input_options(){return e.mask_input_options},set mask_input_options(t){t&&"object"==typeof t?e.mask_input_options={...t,password:!0}:(0,f.R)(7,t)}},session_trace:{enabled:!0,autoStart:!0},soft_navigations:{enabled:!0,autoStart:!0},ssl:void 0,user_actions:{enabled:!0,elementAttributes:["id","className","tagName","type"]},web_sockets:{enabled:!1}}})());var h=r(6154),v=r(9324);let b=0;const y={buildEnv:"PROD",distMethod:"CDN",version:v.xv,originTime:h.WN},_={consented:!1},w={activatedFeatures:void 0,appMetadata:{},configured:!1,get consented(){return this.session?.state?.consent||_.consented},set consented(e){_.consented=e},customTransaction:void 0,denyList:[],disabled:!1,drainRegistry:new Map,connector:void 0,harvester:void 0,v2Target:void 0,isolatedBacklog:!1,isRecording:!1,loaderType:void 0,maxBytes:3e4,obfuscator:void 0,onerror:void 0,ptid:void 0,releaseIds:{},session:void 0,timeKeeper:void 0,registeredEntities:[],jsAttributesMetadata:{bytes:0},get harvestCount(){return++b},listeningForIframeMessages:!1},R="BA";var A=r(7836),x=r(3241);const E={accountID:void 0,trustKey:void 0,agentID:void 0,licenseKey:void 0,applicationID:void 0,xpid:void 0};var S=r(9908);const k="newrelic-iframe-";function T(e,t={},n,o){let{init:c,info:u,loader_config:d,runtime:l={},exposed:f=!0}=t;if(!u){const e=(0,i.pV)();c=e.init,u=e.info,d=e.loader_config}var p;e.init=m(c||{}),e.loader_config=(p=d||{},(0,g.a)(p,E)),u.jsAttributes??={},h.bv&&(u.jsAttributes.isWorker=!0),e.info=(0,s.D)(u);const v=e.init;e.runtime??=(e=>{const t=(0,g.a)(e,w),r=Object.keys(y).reduce((e,t)=>(e[t]={value:y[t],writable:!1,configurable:!0,enumerable:!0},e),{});return Object.defineProperties(t,r)})(l),e.runtime.v2Target??={type:R,instance:e.agentIdentifier,get id(){return e.runtime.appMetadata?.agents?.[0]?.entityGuid},get attributes(){return{"entity.guid":this.id,appId:e.info.applicationID}}},v.proxy.assets&&(e=>{const t=e.startsWith("http");e+="/",r.p=t?e:"https://"+e})(v.proxy.assets),e.runtime.configured||(Object.defineProperty(e,"beacons",{get:()=>[e.info.beacon,e.info.errorBeacon,e.init.proxy.assets,e.init.proxy.beacon].filter(Boolean)}),Object.defineProperty(e.runtime,"denyList",{get:()=>[...e.init.ajax.deny_list||[],...e.init.ajax.block_internal?e.beacons:[]]}),e.runtime.ptid=e.agentIdentifier,function(e){const t=(0,i.pV)();Object.getOwnPropertyNames(a.W.prototype).forEach(r=>{const n=a.W.prototype[r];if("function"!=typeof n||"constructor"===n)return;let i=t[r];e[r]&&!1!==e.exposed&&"micro-agent"!==e.runtime?.loaderType&&(t[r]=(...t)=>{const n=e[r](...t);return i?i(...t):n})})}(e),e.runtime.loaderType=n,e.ee=A.ee.get(e.agentIdentifier),e.exposed=f,(0,x.W)({drained:!!e.runtime.activatedFeatures,type:"lifecycle",name:"initialize",feature:void 0,data:e.config}),e.init.api.register.allow_iframe_bridge&&h.gm.addEventListener("message",t=>{"string"==typeof t.data?.type&&t.data.type.startsWith(k)&&(0,S.p)("iframe-message",[t],void 0,"IFRAME",e.ee)}),e.runtime.configured=!0)}var j=r(1863),P=r(4261),N=r(1738);var O=r(1687),M=r(4234),I=r(5289),D=r(7767);function V(e){return!!(0,i.dV)().o.MO&&(0,D.V)(e)&&!0===e?.session_trace.enabled}var W=r(6389),B=r(7699);const C=new WeakSet,K=new WeakMap;class U extends M.W{constructor(e,t){super(e,t),this.abortHandler=void 0,this.featAggregate=void 0,this.loadedSuccessfully=void 0,this.onAggregateImported=new Promise(e=>{this.loadedSuccessfully=e}),this.deferred=Promise.resolve(),!1===e.init[this.featureName].autoStart?this.deferred=new Promise((t,r)=>{this.ee.on("manual-start-all",(0,W.J)(()=>{(0,O.Ak)(e,this.featureName),t()}))}):(0,O.Ak)(e,t)}importAggregator(e,t,n={}){if(this.featAggregate)return;const i=async()=>{if(await this.deferred,this.#t(e),!(0,s.f)(e.info))return(0,f.R)(43),e.ee.abort(),void this.loadedSuccessfully(!1);try{await async function(e,t,n){if(K.has(e))return K.get(e);const i=(async()=>{if((0,D.V)(e.init))try{const{setupAgentSession:t}=await r.e(296).then(r.bind(r,1768));t(e)}catch(e){(0,f.R)(20,e),t.emit("internal-error",[e]),(0,S.p)(B.qh,[e],void 0,n,t)}if(e.init.api.register.allow_iframe_bridge)try{const{setupIframeMFEMessageListener:t}=await Promise.resolve().then(function(){const e=new Error("Cannot find module '../../loaders/configure/iframe-message-handler'");throw e.code="MODULE_NOT_FOUND",e});t(e)}catch(e){(0,f.R)(23,e)}const[{Connector:i},{Harvester:a}]=await Promise.all([r.e(296).then(r.bind(r,6589)),r.e(296).then(r.bind(r,5237))]);e.runtime.connector=new i(e),e.runtime.harvester=new a(e);const s=Object.values(e.features).filter(t=>e.runtime.drainRegistry.has(t.featureName));Promise.all(s.map(e=>e.onAggregateImported)).then(()=>e.runtime.harvester.startTimer())})();K.set(e,i),await i}(e,this.ee,this.featureName)}catch(e){return(0,f.R)(79,e),this.ee.abort(),void this.loadedSuccessfully(!1)}try{if(!this.#r(this.featureName,e.runtime.session,e.init))return this.abortHandler?.(),(0,O.Ze)(this.agentRef,this.featureName),void this.loadedSuccessfully(!1);const{Aggregate:r}=await t();this.featAggregate=new r(e,n),e.runtime.harvester.initializedAggregates.push(this.featAggregate),this.loadedSuccessfully(!0)}catch(e){(0,f.R)(34,e),this.abortHandler?.(),(0,O.Ze)(this.agentRef,this.featureName,!0),this.loadedSuccessfully(!1)}};h.RI?(0,I.GG)(()=>i(),!0):i()}#r(e,r,n){if(this.blocked)return!1;switch(e){case t.K7.sessionReplay:return V(n)&&!!r;case t.K7.sessionTrace:return!!r;default:return!0}}#t(e){if(!C.has(e)&&(C.add(e),!(0,s.f)(e.info))){const t=(0,i.pV)();let r={...t.info?.jsAttributes};try{r={...r,...e.info?.jsAttributes}}catch(e){}T(e,{...t,info:{...t.info,jsAttributes:r},runtime:e.runtime},e.runtime.loaderType)}}}var L=r(6630);class F extends U{static featureName=L.T;constructor(e){var t;super(e,L.T),this.setupInspectionEvents(),t=e,(0,N.Y)(P.Fw,function(e,r){"string"==typeof e&&("/"!==e.charAt(0)&&(e="/"+e),t.runtime.customTransaction=(r||"http://custom.transaction")+e,(0,S.p)("api-"+P.Fw,[(0,j.t)()],void 0,void 0,t.ee))},t),this.importAggregator(e,()=>e.init.feature_flags.includes("rum_v2")?r.e(296).then(r.bind(r,908)):r.e(296).then(r.bind(r,7927)))}setupInspectionEvents(){const e=(e,t)=>{e&&(0,x.W)({timeStamp:e.timeStamp,loaded:"complete"===e.target.readyState,type:"window",name:t,data:e.target.location+""})};(0,I.sB)(t=>{e(t,"DOMContentLoaded")}),(0,I.GG)(t=>{e(t,"load")}),(0,I.Qr)(t=>{e(t,"navigate")}),this.ee.on(l.tS.UPDATE,(e,t)=>{(0,x.W)({type:"lifecycle",name:"session",data:t})})}}class G extends e.d{constructor(e){var t;(super(),h.gm)?(this.features={},(0,i.bQ)(this.agentIdentifier,this),this.desiredFeatures=new Set(e.features||[]),this.desiredFeatures.add(F),T(this,e,e.loaderType||"agent"),t=this,(0,N.Y)(P.cD,function(e,r,n=!1){if("string"==typeof e){if(["string","number","boolean"].includes(typeof r)||null===r)return(0,N.U)(t,e,r,P.cD,n);(0,f.R)(40,typeof r)}else(0,f.R)(39,typeof e)},t),function(e){(0,N.Y)(P.Dl,function(t,r=!1){if("string"!=typeof t&&null!==t)return void(0,f.R)(41,typeof t);const n=e.info.jsAttributes["enduser.id"];r&&null!=n&&n!==t?(0,S.p)("api-setUserIdAndResetSession",[t],void 0,"session",e.ee):(0,N.U)(e,"enduser.id",t,P.Dl,!0)},e)}(this),function(e){(0,N.Y)(P.nb,function(t){if("string"==typeof t||null===t)return(0,N.U)(e,"application.version",t,P.nb,!1);(0,f.R)(42,typeof t)},e)}(this),function(e){(0,N.Y)("start",function(){e.ee.emit("manual-start-all")},e)}(this),function(e){(0,N.Y)(P.Pv,function(t=!0){if("boolean"==typeof t){if((0,S.p)("api-"+P.Pv,[t],void 0,"session",e.ee),e.runtime.consented=t,t){const t=e.features.page_view_event;t.onAggregateImported.then(e=>{const r=t.featAggregate;e&&!r.sentRum&&r.sendRum?.()})}}else(0,f.R)(65,typeof t)},e)}(this),this.run()):(0,f.R)(21)}get config(){return{info:this.info,init:this.init,loader_config:this.loader_config,runtime:this.runtime}}get api(){return this}run(){try{const e=function(e){const t={};return n.forEach(r=>{t[r]=!!e[r]?.enabled}),t}(this.init),r=[...this.desiredFeatures],i=this.init.feature_flags.includes("rum_v2");r.sort((e,r)=>t.P3[e.featureName]-t.P3[r.featureName]),r.forEach(r=>{if(!e[r.featureName]&&(i||r.featureName!==t.K7.pageViewEvent))return;const n=function(e){switch(e){case t.K7.ajax:return[t.K7.jserrors];case t.K7.sessionTrace:return[t.K7.ajax,t.K7.pageViewEvent];case t.K7.sessionReplay:return[t.K7.sessionTrace];case t.K7.pageViewTiming:return[t.K7.pageViewEvent];default:return[]}}(r.featureName).filter(e=>!(e in this.features));n.length>0&&(0,f.R)(36,{targetFeature:r.featureName,missingDependencies:n}),this.features[r.featureName]=new r(this)})}catch(e){(0,f.R)(22,e);for(const e in this.features)this.features[e].abortHandler?.();const t=(0,i.Zm)();delete t.initializedAgents[this.agentIdentifier]?.features,delete this.sharedAggregator;return t.ee.get(this.agentIdentifier).abort(),!1}}}var H=r(2843),z=r(782);class Y extends U{static featureName=z.T;constructor(e){super(e,z.T),h.RI&&((0,H.u)(()=>(0,S.p)("docHidden",[(0,j.t)()],void 0,z.T,this.ee),!0),(0,H.G)(()=>(0,S.p)("winPagehide",[(0,j.t)()],void 0,z.T,this.ee)),this.importAggregator(e,()=>r.e(296).then(r.bind(r,9981))))}}var Z=r(3969);class q extends U{static featureName=Z.TZ;constructor(e){super(e,Z.TZ),this.importAggregator(e,()=>r.e(296).then(r.bind(r,9623)))}}new G({features:[F,Y,q],loaderType:"lite"})})()})();</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Diário Oficial dos Municípios SIGPub - Sistema Gerenciador de Publicações Legais</title>
+        <link rel="stylesheet" type="text/css" href="/dist/css/externo.min.css">
+        <link rel="stylesheet" type="text/css" href="/dist/css/navegacao.min.css">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+
+    <link rel="stylesheet" type="text/css" href="/dist/lib/css/lib.min.css">
+    <link rel="stylesheet" type="text/css" href="/dist/lib/npm/sweetalert2.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="//cdnjs.cloudflare.com/ajax/libs/font-awesome/6.2.1/css/all.min.css"
+    integrity="sha512-MV7K8+y+gLIBoVD59lQIYicR65iaqukzvf/nwasF0nqhPay5w/9lJmVM2hMDcnK1OnMGCdVK+iQrJ7lzPJQd1w=="
+    crossorigin="anonymous" referrerpolicy="no-referrer"/>
+
+            <!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-KJYBF0PFGT"></script>
+<script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'UA-18200099-1');
+    gtag('config', 'G-KJYBF0PFGT');
+</script>
+    </head>
+<body class="diario-amupe">
+
+<input type='hidden' name='gethostname' value='vox-prod-web-09.ipa.voxtecnologia.com.br' />
+
+    <section id="popup" class="modal-edicao none" role="dialog" aria-modal="true" aria-labelledby="modal-edicao-titulo">
+    <div class="modal-edicao__fundo" data-fechar-modal></div>
+
+    <div class="modal-edicao__janela">
+        <header class="modal-edicao__cabecalho">
+            <div>
+                <p class="modal-edicao__rotulo">Edição do dia</p>
+                <h1 class="modal-edicao__data" id="modal-edicao-titulo"><span id="dataDiario"></span></h1>
+            </div>
+
+            <a href="#" class="modal-edicao__fechar bt-fechar" title="Fechar" aria-label="Fechar">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </a>
+        </header>
+
+        <div class="modal-edicao__corpo">
+                        <p id="materia-aviso" class="modal-edicao__vazio">
+                <i class="fa-regular fa-calendar-xmark" aria-hidden="true"></i>
+                Nenhuma edição publicada nesta data
+            </p>
+
+                        <div id="containerDownload" class="modal-edicao__bloco">
+                <ul class="modal-edicao__arquivos">
+                    <li>
+                        <a id="btDownloadSimples" href="#" class="botao-edicao" title="Clique aqui para baixar a edição simples">
+                            <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+                            <span>
+                                <strong>Baixar a edição</strong>
+                                <small>Arquivo PDF</small>
+                            </span>
+                        </a>
+                    </li>
+                    <li>
+                        <a id="btDownloadCertificada" href="#" class="botao-edicao botao-edicao--secundario" title="Clique aqui para baixar certificada. Requer software">
+                            <i class="fa-solid fa-file-shield" aria-hidden="true"></i>
+                            <span>
+                                <strong>Baixar a versão certificada</strong>
+                                <small>Requer software de leitura</small>
+                            </span>
+                        </a>
+                    </li>
+                </ul>
+
+                <p class="modal-edicao__nota">
+                    As edições publicadas são arquivos em <strong>PDF assinados com certificado digital</strong>, o
+                    que assegura a autenticidade, a integridade e a validade jurídica do documento eletrônico. A
+                    assinatura usa o padrão XML DSIG: para abrir a edição certificada é preciso um leitor próprio.
+                    <a href="#" id="verificar-assinatura" title="Verificar Assinatura Digital">Verificar assinatura digital</a>
+                </p>
+            </div>
+
+                        <div id="containerDownloadNova" class="modal-edicao__bloco none">
+                <ul class="modal-edicao__arquivos">
+                    <li>
+                        <a id="btDownloadSimples2" href="#" class="botao-edicao" title="Clique aqui para baixar a edição simples">
+                            <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+                            <span>
+                                <strong>Baixar a edição</strong>
+                                <small>Arquivo PDF assinado digitalmente</small>
+                            </span>
+                        </a>
+                    </li>
+                </ul>
+
+                <p class="modal-edicao__nota">
+                    As edições publicadas são arquivos em <strong>PDF assinados com certificado digital</strong>, o
+                    que assegura a autenticidade, a integridade e a validade jurídica do documento eletrônico.
+                </p>
+            </div>
+
+                        <div id="exibeExtra" class="modal-edicao__extra" style="display:none">
+                <p id="texto-extra" class="modal-edicao__extra-aviso">
+                    <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                    Esta data também tem edição extraordinária.
+                </p>
+
+                <ul class="lista-extra modal-edicao__arquivos"></ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+    <!-- container -->
+    <section class="grid-diario" class="diario-amupe" data-entity="amupe">
+        <!-- header -->
+        <header class="header">
+            <div class="container flex-center">
+                <a href="https://www.diariomunicipal.com.br/amupe/" title="Associação Municipalista de Pernambuco - AMUPE">
+                    <img
+                                                alt="Associação Municipalista de Pernambuco - AMUPE"
+                        src="/dist/images/diario/amupe/logo.png"
+                    />
+                                    </a>
+                <div class="btn-login">
+                    <a class="flex-center" href="https://autenticacao.diariomunicipal.com.br/selected-system/sigpub-amupe" data-url="https://autenticacao.diariomunicipal.com.br/selected-system/sigpub-amupe"> <i class="fa-solid fa-lock"></i><span>Acesso Seguro</span></a>
+                    <div class="tooltip">Área restrita para usuários do Diário Oficial Eletrônico</div>
+                </div>
+            </div>
+        </header>
+        <!-- /header -->
+
+        <section class="hero">
+            <div class="container">
+                <div class="orgao-hero">
+                <a href="https://www.diariomunicipal.com.br/amupe/" id="orgao-base" title="Associação Municipalista de Pernambuco - AMUPE">
+                    <img alt="Associação Municipalista de Pernambuco - AMUPE" src="/dist/images/diario/amupe/bandeira-uf.png" />
+                        <h1><span>Diário</span> Oficial dos Municípios </h1>
+                </a>
+                </div>
+            </div>
+        </section>
+
+        <!--menu-->
+
+                
+        <nav class="menu nav-bar navbar navbar-expand-lg" aria-label="Menu principal">
+            <div class="container justify-center">
+                                <button class="navbar-toggler" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#menu-principal"
+                        aria-controls="menu-principal" aria-expanded="false"
+                        aria-label="Abrir o menu">
+                    <span class="tracos" aria-hidden="true">
+                        <span class="traco"></span>
+                        <span class="traco"></span>
+                        <span class="traco"></span>
+                    </span>
+                    <span class="rotulo">Menu</span>
+                </button>
+
+                <div class="collapse navbar-collapse" id="menu-principal">
+                                        <div class="menu-topo">
+                        <span class="menu-titulo">Menu</span>
+                        <button class="menu-fechar" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#menu-principal"
+                                aria-controls="menu-principal" aria-expanded="false"
+                                aria-label="Fechar o menu">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+
+                    <ul class="navbar-nav small-caps">
+                        <li class="nav-item dropdown">
+                            <a href="#" class="nav-link dropdown-toggle item-parent"
+                               role="button" data-bs-toggle="dropdown" aria-expanded="false"
+                               title="O Diário Oficial">O Diário Oficial</a>
+                            <ul class="dropdown-menu sub-menu">
+                                <li>
+                                    <a class="dropdown-item"
+                                                                              href="https://www.diariomunicipal.com.br/amupe/o-que-e"
+                                       title="O que é o Diário Oficial Eletrônico">O que é</a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item"
+                                                                              href="https://www.diariomunicipal.com.br/amupe/como-funciona"
+                                       title="Como funciona o Diário Oficial Eletrônico">Como funciona</a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item"
+                                                                              href="https://www.diariomunicipal.com.br/amupe/beneficios"
+                                       title="Benefícios do Diário Oficial Eletrônico">Benefícios</a>
+                                </li>
+                            </ul>
+                        </li>
+
+                                                    <li class="nav-item">
+                                <a class="nav-link mn-legislacao"
+                                                                      href="https://www.diariomunicipal.com.br/amupe/legislacao"
+                                   title="Legislação">Legislação</a>
+                            </li>
+                        
+                        <li class="nav-item">
+                            <a class="nav-link mn-publicado"
+                                                              href="https://www.diariomunicipal.com.br/amupe/atos"
+                               title="Atos que podem ser publicados neste Diário Oficial Eletrônico">O Que Pode Ser Publicado</a>
+                        </li>
+
+                                                                                <li class="nav-item mn-adesao">
+                                <a class="nav-link mn-adesao"
+                                                                      href="https://www.diariomunicipal.com.br/amupe/adesao"
+                                   title="Faça sua Adesão">Faça sua Adesão</a>
+                            </li>
+                                            </ul>
+                </div>
+            </div>
+        </nav><!--/menu-->
+
+                <div class="menu-backdrop" data-menu-backdrop></div>
+
+        <!-- content -->
+        <section class="container mobile-container">
+                <div class="conteudo-interna busca-avancada">
+
+        <header class="busca-avancada__cabecalho">
+            <h1 id="tit-sessao"><strong>Busca</strong> completa por publicações</h1>
+            <p class="busca-avancada__ajuda">
+                A busca cobre todas as matérias publicadas desde 2009.
+                Informe ao menos um filtro além do período: palavra-chave, título, município ou
+                órgão. Com a palavra-chave preenchida, deixar o município e o órgão em branco
+                procura no diário inteiro. Para buscar uma expressão exata, escreva entre aspas:
+                "guarda municipal" traz só as matérias com essas palavras juntas.
+            </p>
+        </header>
+
+        <form name="busca_avancada" method="get" class="form-busca" id="form-busca">
+            
+
+            <div class="form-busca__linha">
+                <div class="form-busca__campo form-busca__campo--largo">
+                    <label for="busca_avancada_texto">Palavra-chave no texto</label>
+                    <input type="search" id="busca_avancada_texto" name="busca_avancada[texto]" class="campo-texto" placeholder="Ex.: &quot;guarda municipal&quot;" />
+                    
+                </div>
+                <div class="form-busca__campo form-busca__campo--largo">
+                    <label for="busca_avancada_titulo">Título da matéria</label>
+                    <input type="search" id="busca_avancada_titulo" name="busca_avancada[titulo]" class="campo-texto" placeholder="Ex.: portaria, decreto" />
+                    
+                </div>
+            </div>
+
+            <div class="form-busca__linha">
+                <div class="form-busca__campo">
+                    <label for="busca_avancada_entidade">Município (entidade)</label>
+                    <select id="busca_avancada_entidade" name="busca_avancada[entidade]" class="campo-texto" data-busca="entidade"><option value="">Todos os municípios</option><option value="365">Associação Municipalista de Pernambuco - AMUPE</option><option value="17515">Consórcio de Integração dos Municípios do Pajeú - CIMPAJEÚ</option><option value="12485">Consórcio de Municípios do Agreste e Mata Sul - COMAGSUL</option><option value="26235">Consórcio de Municípios do Sertão de Itaparica e Moxotó - COMSIM</option><option value="17930">Consórcio de Municípios do Submédio São Francisco - COMRIO</option><option value="24017">Consórcio dos Municípios da Mata Norte e Agreste Setentrional de Pernambuco - COMANAS</option><option value="18184">Consórcio dos Municípios Pernambucanos - COMUPE</option><option value="74615">Consórcio Intermunicipal de Desenvolvimento Sustentável do Sertão Central - CINDESC</option><option value="1397744">Consórcio Intermunicipal de Segurança Pública e Defesa Social de Pernambuco - CONSEG</option><option value="121496">Consórcio Intermunicipal Dom Mariano - CONDOMAR</option><option value="17177">Consórcio Intermunicipal do Sertão do Araripe Pernambucano - CISAPE</option><option value="2416474">Consórcio Intermunicipal Portal da Mata Sul</option><option value="18873">Consórcio para o Desenvolvimento da região do Agreste Meridional - Codeam Consórcio</option><option value="1484">Consórcio Público dos Municípios da Mata Sul Pernambucana - COMSUL</option><option value="3207905">Consórcio Público Intermunicipal de Desenvolvimento Regional de Pernambuco - CONIDER</option><option value="12853">Consórcio Público Intermunicipal do Agreste Pernambucano e Fronteiras - CONIAPE</option><option value="54579">Município da Ilha de Itamaracá</option><option value="9276">Município de Abreu e Lima</option><option value="7873">Município de Afogados da Ingazeira</option><option value="40257">Município de Afrânio</option><option value="9262">Município de Agrestina</option><option value="58961">Município de Água Preta</option><option value="9207">Município de Águas Belas</option><option value="8800">Município de Alagoinha</option><option value="53281">Município de Aliança</option><option value="451">Município de Altinho</option><option value="10090">Município de Amaraji</option><option value="552">Município de Angelim</option><option value="595">Município de Araçoiaba</option><option value="9374">Município de Araripina</option><option value="44432">Município de Arcoverde</option><option value="62280">Município de Barra de Guabiraba</option><option value="54592">Município de Barreiros</option><option value="38768">Município de Belém de Maria</option><option value="89425">Município de Belém do São Francisco</option><option value="54584">Município de Belo Jardim</option><option value="8830">Município de Betânia</option><option value="22088">Município de Bezerros</option><option value="9979">Município de Bodocó</option><option value="9087">Município de Bom Jardim</option><option value="4608">Município de Bonito</option><option value="423">Município de Brejão</option><option value="10991">Município de Brejinho</option><option value="12157">Município de Brejo da Madre de Deus</option><option value="114169">Município de Buenos Aires</option><option value="68154">Município de Buíque</option><option value="4602">Municipio de Cabo de Santo Agostinho</option><option value="856">Município de Cachoeirinha</option><option value="73445">Município de Caetés</option><option value="53284">Município de Calçado</option><option value="101824">Município de Calumbi</option><option value="8729">Município de Camaragibe</option><option value="4127">Município de Camocim de São Félix</option><option value="209128">Município de Camutanga</option><option value="348758">Município de Canhotinho</option><option value="43277">Município de Capoeiras</option><option value="584">Município de Carnaiba</option><option value="877445">Município de Carnaubeira da Penha</option><option value="20541">Município de Carpina</option><option value="46862">Município de Casinhas</option><option value="1400782">Município de Casinhas Poder Legislativo</option><option value="14030">Município de Catende</option><option value="2055">Município de Cedro</option><option value="9849">Município de Chã de Alegria</option><option value="38649">Município de Chã Grande</option><option value="8883">Município de Condado</option><option value="39591">Município de Correntes</option><option value="85073">Município de Cortês</option><option value="14812">Município de Cumaru</option><option value="46324">Município de Cupira</option><option value="4318">Município de Custódia</option><option value="20288">Município de Dormentes</option><option value="452">Município de Escada</option><option value="4924">Município de Exu</option><option value="85076">Município de Feira Nova</option><option value="43573">Município de Ferreiros</option><option value="21858">Município de Flores</option><option value="8933">Município de Floresta</option><option value="69404">Município de Frei Miguelinho</option><option value="517">Município de Gameleira</option><option value="9197">Município de Garanhuns</option><option value="385298">Município de Glória do Goitá</option><option value="1280884" selected="selected">Município de Goiana</option><option value="105800">Município de Granito</option><option value="785759">Município de Gravatá</option><option value="39364">Município de Iati</option><option value="18445">Município de Ibimirim</option><option value="97749">Município de Ibirajuba</option><option value="12392">Município de Igarassu</option><option value="3836">Município de Iguaracy</option><option value="24748">Município de Inajá</option><option value="594">Município de Ingazeira</option><option value="2727429">Município de Ipojuca</option><option value="4838">Município de Ipubi</option><option value="49110">Município de Itacuruba</option><option value="20259">Município de Itaíba</option><option value="2175511">Município de Itambé</option><option value="10993">Município de Itapetim</option><option value="305454">Município de Itapissuma</option><option value="45683">Município de Itaquitinga</option><option value="730565">Município de Jaqueira</option><option value="37756">Município de Jataúba</option><option value="10925">Município de Jatobá</option><option value="9813">Município de João Alfredo</option><option value="44250">Município de Joaquim Nabuco</option><option value="436">Município de Jucati</option><option value="46330">Município de Jupi</option><option value="9267">Município de Jurema</option><option value="43153">Município de Lagoa de Itaenga</option><option value="15689">Município de Lagoa do Carro</option><option value="19277">Município de Lagoa do Ouro</option><option value="17138">Município de Lagoa dos Gatos</option><option value="6173">Município de Lagoa Grande</option><option value="550">Município de Lajedo</option><option value="41186">Município de Limoeiro</option><option value="9918">Município de Macaparana</option><option value="17414">Município de Machados</option><option value="21789">Município de Manari</option><option value="43429">Município de Maraial</option><option value="9989">Município de Mirandiba</option><option value="9951">Município de Moreilândia</option><option value="11183">Município de Moreno</option><option value="66678">Município de Nazaré da Mata</option><option value="4231">Município de Olinda</option><option value="13399">Município de Orobó</option><option value="3987">Município de Orocó</option><option value="16370">Município de Ouricuri</option><option value="3616">Município de Palmares</option><option value="308202">Município de Palmeirina</option><option value="74480">Município de Panelas</option><option value="11102">Município de Paranatama</option><option value="10939">Município de Parnamirim</option><option value="68346">Município de Passira</option><option value="8935">Município de Paudalho</option><option value="501">Município de Pedra</option><option value="5896">Município de Pesqueira</option><option value="739343">Município de Petrolândia</option><option value="13951">Município de Poção</option><option value="530">Município de Pombos</option><option value="49117">Município de Primavera</option><option value="1695">Município de Quipapá</option><option value="7972">Município de Quixaba</option><option value="117908">Município de Riacho das Almas</option><option value="10265">Município de Ribeirão</option><option value="12303">Município de Rio Formoso</option><option value="107397">Município de Sairé</option><option value="128836">Município de Salgadinho</option><option value="434">Município de Salgueiro</option><option value="88815">Município de Saloá</option><option value="16014">Município de Sanharó</option><option value="21807">Município de Santa Cruz da Baixa Verde</option><option value="1070059">Município de Santa Cruz do Capibaribe</option><option value="42309">Município de Santa Filomena</option><option value="41591">Município de Santa Maria da Boa Vista</option><option value="2796319">Município de Santa Maria do Cambucá</option><option value="53287">Município de Santa Terezinha</option><option value="108143">Município de São Benedito do Sul</option><option value="14032">Município de São Bento do Una</option><option value="498">Município de São Caetano</option><option value="141232">Município de São João</option><option value="37117">Município de São Joaquim do Monte</option><option value="10303">Município de São José da Coroa Grande</option><option value="37998">Município de São José do Belmonte</option><option value="511">Município de São José do Egito</option><option value="591">Município de São Lourenço da Mata</option><option value="19593">Município de São Vicente Férrer</option><option value="4257">Município de Serrita</option><option value="11968">Município de Sertânia</option><option value="252372">Município de Sirinhaém</option><option value="92766">Município de Solidão</option><option value="42298">Município de Surubim</option><option value="8851">Município de Tabira</option><option value="41009">Município de Tacaimbó</option><option value="3741">Município de Tacaratu</option><option value="112547">Município de Tamandaré</option><option value="749">Município de Taquaritinga do Norte</option><option value="81715">Município de Terezinha</option><option value="769">Município de Terra Nova</option><option value="130199">Município de Timbaúba</option><option value="62165">Município de Toritama</option><option value="44134">Município de Tracunhaém</option><option value="914">Município de Trindade</option><option value="10973">Município de Triunfo</option><option value="39374">Município de Tupanatinga</option><option value="753">Município de Tuparetama</option><option value="81232">Município de Venturosa</option><option value="48932">Município de Verdejante</option><option value="36926">Município de Vertente do Lério</option><option value="1964067">Município de Vertentes</option><option value="46314">Município de Vicência</option><option value="46229">Município de Vitória de Santo Antão</option><option value="77776">Município de Xexéu</option><option value="11921">Município do Paulista</option></select>
+                    
+                </div>
+                <div class="form-busca__campo">
+                    <label for="busca_avancada_orgao">Órgão</label>
+                    <select id="busca_avancada_orgao" name="busca_avancada[orgao]" class="campo-texto" data-busca="orgao"><option value="">Todos os órgãos</option><option value="27078">AGÊNCIA DE DESENVOLVIMENTO </option><option value="35136">AGÊNCIA DE DESENVOLVIMENTO DE GOIANA</option><option value="25548">AUTARQUIA MUNICIPAL DO ENSINO SUPERIOR DE GOIANA</option><option value="28906">Agência Municipal de Meio Ambiente de Goiana/PE</option><option value="35087">CAMARA INTERSETORIAL DE SEGURANÇA ALIMENTARE NUTRICIONAL</option><option value="26883">CONSELHO MUNICIPAL DE ASSISTÊNCIA SOCIAL - CMAS</option><option value="31925">CONSELHO MUNICIPAL DE CULTURA </option><option value="27901">CONSELHO MUNICIPAL DE SAÚDE</option><option value="32022">CONSELHO MUNICIPAL DE SEGURANÇA ALIMENTAR E NUTRICIONAL DE GOIANA</option><option value="32017">CONSELHO MUNICIPAL DE TURISMO - COMTUR</option><option value="35161">CONSELHO MUNICIPAL DOS DIREITOS DA CRIANÇA E DO ADOLESCENTE -CMDCA</option><option value="31676">CONSELHO MUNICIPAL DOS DIREITOS DA MULHER DE GOIANA/PE - CMDMG</option><option value="35510">COORDENADORIA MUNICIPAL DE PROTEÇÃO E DEFESA CIVIL</option><option value="26071">Conselho Municipal de Defesa da Criança e do Adolescente</option><option value="26004">Conselho Municipal de Meio Ambiente - CMMA - GOIANA-PERNAMBUCO</option><option value="26132">Conselho Municipal dos Direitos do Idoso (CMDI)</option><option value="33850">CÂMARA MUNICIPAL DE GOIANA - COMISSÃO DE LICITAÇÃO E CONTRATAÇÃO PÚBLICA</option><option value="35399">CÂMARA MUNICIPAL DE GOIANA - SECRETARIA LEGISLATIVA</option><option value="25537">Câmara Municipal de Goiana</option><option value="31804">Gerência de Administração Tributária </option><option value="29142">INSTITUTO DE PREVIDÊNCIA DO MUNICIPIO DE GOIANA - GOIANAPREVI </option><option value="33454">Instituto de Previdência Social do Município de Goiana - GOIANAPREVI</option><option value="31917">Ouvidoria Geral Municipal</option><option value="25854">PREFEITURA MUNICIPAL DE GOIANA - CHEFIA DE GABINETE</option><option value="25522">PREFEITURA MUNICIPAL DE GOIANA - COMISSÃO PERMANENTE DE LICITAÇÃO</option><option value="25533">PREFEITURA MUNICIPAL DE GOIANA - COMISSÃO PERMANENTE DE LICITAÇÃO - PREGÃO</option><option value="25520">PREFEITURA MUNICIPAL DE GOIANA - COMISÃO PERMANENTE DE LICITAÇÃO</option><option value="30525">PREFEITURA MUNICIPAL DE GOIANA - CONSELHO MUNICIPAL DE MEIO AMBIENTE - CMMA </option><option value="28876">PREFEITURA MUNICIPAL DE GOIANA - COORDENADORIA DE CONTROLE INTERNO</option><option value="35187">PREFEITURA MUNICIPAL DE GOIANA - COORDENADORIA MUNICIPAL DE PROTEÇÃO E DEFESA CIVIL </option><option value="25519">PREFEITURA MUNICIPAL DE GOIANA - GABINETE DO PREFEITO</option><option value="33962">PREFEITURA MUNICIPAL DE GOIANA - PROCURADORIA GERAL DO MUNICIPIO DE GOIANA/PE</option><option value="25851">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA  DE MANUTENÇÃO E SERVIÇOS PÚBLICOS</option><option value="29033">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DA MULHER </option><option value="25745">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE ADMINISTRAÇÃO E GESTÃO DE QUALIDADE</option><option value="26645">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE AGRICULTURA, PESCA E MEIO AMBIENTE</option><option value="25842">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE ARRECADAÇÃO E FINANÇAS</option><option value="26059">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE COMUNICAÇÃO</option><option value="25581">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE EDUCAÇÃO E INOVAÇÃO</option><option value="26036">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE ESPORTES E JUVENTUDE</option><option value="25877">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE PLANEJAMENTO ESTRATEGICO</option><option value="25582">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE POLITICAS SOCIAIS/FUNDO MUNICIPAL DE ASSISTENCIA SOCIAL</option><option value="25579">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE SAUDE/FUNDO MUNICIPAL DE SAUDE</option><option value="25557">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE TURISMO E DESENVOLVIMENTO CULTURAL</option><option value="25652">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE URBANISMO, OBRAS E PATRIMÔNIO</option><option value="36437">PREFEITURA MUNICIPAL DE GOIANA -SECRETARIA DE AGRICULTURA, PECUÁRIA, PESCA E PROTEÇÃO ANIMAL</option><option value="25980">PREFEITURA MUNICIPAL DE GOIANA- SECRETARIA DE SEGURANÇA CIDADÃ, TRÂNSITO E TRANSPORTES URBANO</option><option value="25532">Prefeitura Municipal de Goiana</option><option value="25544">Procuradoria Geral do Município de Goiana</option><option value="25634">SECRETARIA DE ESPORTES E JUVENTUDE</option><option value="35129">SECRETARIA DE LICITAÇÕES E CONTRATOS PÚBLICOS</option><option value="31566">SECRETARIA DE PLANEJAMENTO ESTRATÉGICO - COORDENADORIA DE LICITAÇÕES E CONTRATOS </option><option value="25620">SECRETARIA DE URBANISMO, OBRAS E PATRIMÔNIO</option><option value="35396">SECRETARIA MUNICIPAL DA CRIANÇA E JUVENTUDE</option><option value="25552">SECRETARIA MUNICIPAL DE SAÚDE - CONSELHO MUNICIPAL DE SAÚDE DE GOIANA (CMS)</option></select>
+                    
+                </div>
+            </div>
+
+            <div class="form-busca__linha">
+                <div class="form-busca__campo form-busca__campo--data">
+                    <label for="busca_avancada_dataInicio" class="required">Circulação de</label>
+                    <input type="date" id="busca_avancada_dataInicio" name="busca_avancada[dataInicio]" required="required" class="campo-texto" value="2026-12-17" />
+                    
+                </div>
+                <div class="form-busca__campo form-busca__campo--data">
+                    <label for="busca_avancada_dataFim" class="required">até</label>
+                    <input type="date" id="busca_avancada_dataFim" name="busca_avancada[dataFim]" required="required" class="campo-texto" value="2026-12-17" />
+                    
+                </div>
+                <div class="form-busca__campo">
+                    <label for="busca_avancada_ordenacao">Ordenar por</label>
+                    <select id="busca_avancada_ordenacao" name="busca_avancada[ordenacao]" class="campo-texto" data-busca="ordenacao"><option value="recente">Mais recentes primeiro</option><option value="antiga" selected="selected">Mais antigas primeiro</option><option value="relevancia">Mais relevantes primeiro</option></select>
+                </div>
+                <div class="form-busca__acoes">
+                    <button type="submit" id="busca_avancada_Enviar" name="busca_avancada[Enviar]" class="botoes sprite bt-pesquisar">Pesquisar</button>
+                </div>
+            </div>
+
+            <input type="hidden" id="busca_avancada_pagina" name="busca_avancada[pagina]" value="2" />
+            
+        </form>
+
+        
+                            <p class="busca-avancada__resumo">
+                    Mostrando <strong>26</strong> a
+                    <strong>31</strong>
+                    de <strong>31</strong>
+                    matérias.
+                                    </p>
+
+                <ul class="lista-materias">
+                                                                    <li class="materia-card">
+                            <h2 class="materia-card__titulo">
+                                <a href="/amupe/materia/D1564EEA" target="_blank" rel="noopener">EXTRATO DE PROCESSO DE INEXIGIBILIDADE Nº 174/2026</a>
+                            </h2>
+
+                            <p class="materia-card__origem">
+                                <span class="materia-card__entidade">Município de Goiana</span>
+                                <span class="materia-card__separador">•</span>
+                                <span class="materia-card__orgao">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE TURISMO E DESENVOLVIMENTO CULTURAL</span>
+                            </p>
+
+                            
+                            <dl class="materia-card__dados">
+                                <div>
+                                    <dt>Circulação</dt>
+                                    <dd>17/12/2026</dd>
+                                </div>
+                                <div>
+                                    <dt>Edição</dt>
+                                    <dd>
+                                        4246                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Código identificador</dt>
+                                    <dd><code>D1564EEA</code></dd>
+                                </div>
+                            </dl>
+
+                            <p class="materia-card__acoes">
+                                <a class="acao acao--principal" href="/amupe/materia/D1564EEA" target="_blank" rel="noopener">
+                                    <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Abrir matéria
+                                </a>
+                                <a class="acao" href="/amupe/download/materia/D1564EEA">
+                                    <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Baixar matéria (HTML)
+                                </a>
+                                                                    <a class="acao" href="/amupe/download/edicao/D1564EEA">
+                                        <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Baixar edição (PDF)
+                                    </a>
+                                                                                                <button type="button" class="acao acao--compartilhar"
+                                        data-compartilhar
+                                        data-url="https://www.diariomunicipal.com.br/amupe/materia/D1564EEA"
+                                        data-titulo="EXTRATO&#x20;DE&#x20;PROCESSO&#x20;DE&#x20;INEXIGIBILIDADE&#x20;N&#x00BA;&#x20;174&#x2F;2026"
+                                        aria-haspopup="dialog" aria-expanded="false">
+                                    <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Compartilhar
+                                </button>
+                            </p>
+                        </li>
+                                                                    <li class="materia-card">
+                            <h2 class="materia-card__titulo">
+                                <a href="/amupe/materia/88BD0AE9" target="_blank" rel="noopener">EXTRATO DO CONTRATO Nº 211/2026 - INEXIGIBILIDADE Nº  174/2026</a>
+                            </h2>
+
+                            <p class="materia-card__origem">
+                                <span class="materia-card__entidade">Município de Goiana</span>
+                                <span class="materia-card__separador">•</span>
+                                <span class="materia-card__orgao">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE TURISMO E DESENVOLVIMENTO CULTURAL</span>
+                            </p>
+
+                            
+                            <dl class="materia-card__dados">
+                                <div>
+                                    <dt>Circulação</dt>
+                                    <dd>17/12/2026</dd>
+                                </div>
+                                <div>
+                                    <dt>Edição</dt>
+                                    <dd>
+                                        4246                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Código identificador</dt>
+                                    <dd><code>88BD0AE9</code></dd>
+                                </div>
+                            </dl>
+
+                            <p class="materia-card__acoes">
+                                <a class="acao acao--principal" href="/amupe/materia/88BD0AE9" target="_blank" rel="noopener">
+                                    <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Abrir matéria
+                                </a>
+                                <a class="acao" href="/amupe/download/materia/88BD0AE9">
+                                    <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Baixar matéria (HTML)
+                                </a>
+                                                                    <a class="acao" href="/amupe/download/edicao/88BD0AE9">
+                                        <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Baixar edição (PDF)
+                                    </a>
+                                                                                                <button type="button" class="acao acao--compartilhar"
+                                        data-compartilhar
+                                        data-url="https://www.diariomunicipal.com.br/amupe/materia/88BD0AE9"
+                                        data-titulo="EXTRATO&#x20;DO&#x20;CONTRATO&#x20;N&#x00BA;&#x20;211&#x2F;2026&#x20;-&#x20;INEXIGIBILIDADE&#x20;N&#x00BA;&#x20;&#x20;174&#x2F;2026"
+                                        aria-haspopup="dialog" aria-expanded="false">
+                                    <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Compartilhar
+                                </button>
+                            </p>
+                        </li>
+                                                                    <li class="materia-card">
+                            <h2 class="materia-card__titulo">
+                                <a href="/amupe/materia/979477E7" target="_blank" rel="noopener">EXTRATO DE PROCESSO DE INEXIGIBILIDADE Nº 156/2026</a>
+                            </h2>
+
+                            <p class="materia-card__origem">
+                                <span class="materia-card__entidade">Município de Goiana</span>
+                                <span class="materia-card__separador">•</span>
+                                <span class="materia-card__orgao">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE TURISMO E DESENVOLVIMENTO CULTURAL</span>
+                            </p>
+
+                            
+                            <dl class="materia-card__dados">
+                                <div>
+                                    <dt>Circulação</dt>
+                                    <dd>17/12/2026</dd>
+                                </div>
+                                <div>
+                                    <dt>Edição</dt>
+                                    <dd>
+                                        4246                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Código identificador</dt>
+                                    <dd><code>979477E7</code></dd>
+                                </div>
+                            </dl>
+
+                            <p class="materia-card__acoes">
+                                <a class="acao acao--principal" href="/amupe/materia/979477E7" target="_blank" rel="noopener">
+                                    <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Abrir matéria
+                                </a>
+                                <a class="acao" href="/amupe/download/materia/979477E7">
+                                    <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Baixar matéria (HTML)
+                                </a>
+                                                                    <a class="acao" href="/amupe/download/edicao/979477E7">
+                                        <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Baixar edição (PDF)
+                                    </a>
+                                                                                                <button type="button" class="acao acao--compartilhar"
+                                        data-compartilhar
+                                        data-url="https://www.diariomunicipal.com.br/amupe/materia/979477E7"
+                                        data-titulo="EXTRATO&#x20;DE&#x20;PROCESSO&#x20;DE&#x20;INEXIGIBILIDADE&#x20;N&#x00BA;&#x20;156&#x2F;2026"
+                                        aria-haspopup="dialog" aria-expanded="false">
+                                    <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Compartilhar
+                                </button>
+                            </p>
+                        </li>
+                                                                    <li class="materia-card">
+                            <h2 class="materia-card__titulo">
+                                <a href="/amupe/materia/B1F4D638" target="_blank" rel="noopener">EXTRATO DO CONTRATO Nº 193/2026 - INEXIGIBILIDADE Nº  156/2026</a>
+                            </h2>
+
+                            <p class="materia-card__origem">
+                                <span class="materia-card__entidade">Município de Goiana</span>
+                                <span class="materia-card__separador">•</span>
+                                <span class="materia-card__orgao">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE TURISMO E DESENVOLVIMENTO CULTURAL</span>
+                            </p>
+
+                            
+                            <dl class="materia-card__dados">
+                                <div>
+                                    <dt>Circulação</dt>
+                                    <dd>17/12/2026</dd>
+                                </div>
+                                <div>
+                                    <dt>Edição</dt>
+                                    <dd>
+                                        4246                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Código identificador</dt>
+                                    <dd><code>B1F4D638</code></dd>
+                                </div>
+                            </dl>
+
+                            <p class="materia-card__acoes">
+                                <a class="acao acao--principal" href="/amupe/materia/B1F4D638" target="_blank" rel="noopener">
+                                    <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Abrir matéria
+                                </a>
+                                <a class="acao" href="/amupe/download/materia/B1F4D638">
+                                    <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Baixar matéria (HTML)
+                                </a>
+                                                                    <a class="acao" href="/amupe/download/edicao/B1F4D638">
+                                        <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Baixar edição (PDF)
+                                    </a>
+                                                                                                <button type="button" class="acao acao--compartilhar"
+                                        data-compartilhar
+                                        data-url="https://www.diariomunicipal.com.br/amupe/materia/B1F4D638"
+                                        data-titulo="EXTRATO&#x20;DO&#x20;CONTRATO&#x20;N&#x00BA;&#x20;193&#x2F;2026&#x20;-&#x20;INEXIGIBILIDADE&#x20;N&#x00BA;&#x20;&#x20;156&#x2F;2026"
+                                        aria-haspopup="dialog" aria-expanded="false">
+                                    <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Compartilhar
+                                </button>
+                            </p>
+                        </li>
+                                                                    <li class="materia-card">
+                            <h2 class="materia-card__titulo">
+                                <a href="/amupe/materia/5D0C3795" target="_blank" rel="noopener">RESULTADO DA SESSÃO NOVEMBRO E DEZEMBRO/2026 DO CHAMAMENTO PÚBLICO PARA CREDENCIAMENTO DE ARTISTAS INDIVIDUAIS E/OU COLETIVOS, BANDAS MUSICAIS, MESTRAS E MESTRES, GRUPOS CULTURAIS E DEMAIS PROFISSIONAIS</a>
+                            </h2>
+
+                            <p class="materia-card__origem">
+                                <span class="materia-card__entidade">Município de Goiana</span>
+                                <span class="materia-card__separador">•</span>
+                                <span class="materia-card__orgao">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE TURISMO E DESENVOLVIMENTO CULTURAL</span>
+                            </p>
+
+                            
+                            <dl class="materia-card__dados">
+                                <div>
+                                    <dt>Circulação</dt>
+                                    <dd>17/12/2026</dd>
+                                </div>
+                                <div>
+                                    <dt>Edição</dt>
+                                    <dd>
+                                        4246                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Código identificador</dt>
+                                    <dd><code>5D0C3795</code></dd>
+                                </div>
+                            </dl>
+
+                            <p class="materia-card__acoes">
+                                <a class="acao acao--principal" href="/amupe/materia/5D0C3795" target="_blank" rel="noopener">
+                                    <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Abrir matéria
+                                </a>
+                                <a class="acao" href="/amupe/download/materia/5D0C3795">
+                                    <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Baixar matéria (HTML)
+                                </a>
+                                                                    <a class="acao" href="/amupe/download/edicao/5D0C3795">
+                                        <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Baixar edição (PDF)
+                                    </a>
+                                                                                                <button type="button" class="acao acao--compartilhar"
+                                        data-compartilhar
+                                        data-url="https://www.diariomunicipal.com.br/amupe/materia/5D0C3795"
+                                        data-titulo="RESULTADO&#x20;DA&#x20;SESS&#x00C3;O&#x20;NOVEMBRO&#x20;E&#x20;DEZEMBRO&#x2F;2026&#x20;DO&#x20;CHAMAMENTO&#x20;P&#x00DA;BLICO&#x20;PARA&#x20;CREDENCIAMENTO&#x20;DE&#x20;ARTISTAS&#x20;INDIVIDUAIS&#x20;E&#x2F;OU&#x20;COLETIVOS,&#x20;BANDAS&#x20;MUSICAIS,&#x20;MESTRAS&#x20;E&#x20;MESTRES,&#x20;GRUPOS&#x20;CULTURAIS&#x20;E&#x20;DEMAIS&#x20;PROFISSIONAIS"
+                                        aria-haspopup="dialog" aria-expanded="false">
+                                    <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Compartilhar
+                                </button>
+                            </p>
+                        </li>
+                                                                    <li class="materia-card">
+                            <h2 class="materia-card__titulo">
+                                <a href="/amupe/materia/107A818E" target="_blank" rel="noopener">EDITAL DE ELEIÇÃO E INDICAÇÃO Nº 004/2026</a>
+                            </h2>
+
+                            <p class="materia-card__origem">
+                                <span class="materia-card__entidade">Município de Goiana</span>
+                                <span class="materia-card__separador">•</span>
+                                <span class="materia-card__orgao">PREFEITURA MUNICIPAL DE GOIANA - SECRETARIA DE SAUDE/FUNDO MUNICIPAL DE SAUDE</span>
+                            </p>
+
+                            
+                            <dl class="materia-card__dados">
+                                <div>
+                                    <dt>Circulação</dt>
+                                    <dd>17/12/2026</dd>
+                                </div>
+                                <div>
+                                    <dt>Edição</dt>
+                                    <dd>
+                                        4246a <span class="etiqueta">extraordinária</span>                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Código identificador</dt>
+                                    <dd><code>107A818E</code></dd>
+                                </div>
+                            </dl>
+
+                            <p class="materia-card__acoes">
+                                <a class="acao acao--principal" href="/amupe/materia/107A818E" target="_blank" rel="noopener">
+                                    <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Abrir matéria
+                                </a>
+                                <a class="acao" href="/amupe/download/materia/107A818E">
+                                    <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Baixar matéria (HTML)
+                                </a>
+                                                                    <a class="acao" href="/amupe/download/edicao/107A818E">
+                                        <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Baixar edição (PDF)
+                                    </a>
+                                                                                                <button type="button" class="acao acao--compartilhar"
+                                        data-compartilhar
+                                        data-url="https://www.diariomunicipal.com.br/amupe/materia/107A818E"
+                                        data-titulo="EDITAL&#x20;DE&#x20;ELEI&#x00C7;&#x00C3;O&#x20;E&#x20;INDICA&#x00C7;&#x00C3;O&#x20;N&#x00BA;&#x20;004&#x2F;2026"
+                                        aria-haspopup="dialog" aria-expanded="false">
+                                    <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Compartilhar
+                                </button>
+                            </p>
+                        </li>
+                                    </ul>
+
+                                                                            <div class="paginacao" role="navigation" aria-label="Páginas de resultados">
+                        <p class="paginacao__posicao">
+                            Página <strong>2</strong> de
+                            <strong>2</strong>
+                        </p>
+
+                        <div class="paginacao__botoes">
+                                                                                        <a class="paginacao__item paginacao__item--passo" rel="prev"
+                                   href="/amupe/pesquisar?busca_avancada%5Bentidade%5D=1280884&amp;busca_avancada%5Btexto%5D=&amp;busca_avancada%5Btitulo%5D=&amp;busca_avancada%5BdataInicio%5D=2026-12-17&amp;busca_avancada%5BdataFim%5D=2026-12-17&amp;busca_avancada%5Bordenacao%5D=antiga&amp;busca_avancada%5Bpagina%5D=1">
+                                    <span aria-hidden="true">‹</span> Anterior
+                                </a>
+                            
+                            
+                            
+                                                                                                <a class="paginacao__item paginacao__item--numero"
+                                       href="/amupe/pesquisar?busca_avancada%5Bentidade%5D=1280884&amp;busca_avancada%5Btexto%5D=&amp;busca_avancada%5Btitulo%5D=&amp;busca_avancada%5BdataInicio%5D=2026-12-17&amp;busca_avancada%5BdataFim%5D=2026-12-17&amp;busca_avancada%5Bordenacao%5D=antiga&amp;busca_avancada%5Bpagina%5D=1">1</a>
+                                                                                                                                <span class="paginacao__item paginacao__item--numero paginacao__item--atual"
+                                          aria-current="page">2</span>
+                                                            
+                            
+                                                                                        <span class="paginacao__item paginacao__item--passo paginacao__item--inativo">
+                                    Próxima <span aria-hidden="true">›</span>
+                                </span>
+                                                    </div>
+                    </div>
+                                    
+                <div class="compartilhar" data-compartilhar-painel role="dialog" aria-modal="false"
+             aria-labelledby="compartilhar-titulo" hidden>
+            <div class="compartilhar__topo">
+                <h2 class="compartilhar__titulo" id="compartilhar-titulo">Compartilhar em</h2>
+                <button type="button" class="compartilhar__fechar" data-compartilhar-fechar
+                        aria-label="Fechar">&times;</button>
+            </div>
+
+            <p class="compartilhar__materia" data-compartilhar-materia></p>
+
+            <ul class="compartilhar__destinos">
+                <li>
+                    <a class="compartilhar__destino" data-destino="whatsapp" target="_blank" rel="noopener">
+                        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i><span>WhatsApp</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="compartilhar__destino" data-destino="telegram" target="_blank" rel="noopener">
+                        <i class="fa-brands fa-telegram" aria-hidden="true"></i><span>Telegram</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="compartilhar__destino" data-destino="facebook" target="_blank" rel="noopener">
+                        <i class="fa-brands fa-facebook-f" aria-hidden="true"></i><span>Facebook</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="compartilhar__destino" data-destino="twitter" target="_blank" rel="noopener">
+                        <i class="fa-brands fa-twitter" aria-hidden="true"></i><span>X</span>
+                    </a>
+                </li>
+                <li>
+                    <button type="button" class="compartilhar__destino" data-destino="instagram">
+                        <i class="fa-brands fa-instagram" aria-hidden="true"></i><span>Instagram</span>
+                    </button>
+                </li>
+                <li>
+                    <a class="compartilhar__destino" data-destino="email">
+                        <i class="fa-solid fa-envelope" aria-hidden="true"></i><span>E-mail</span>
+                    </a>
+                </li>
+                <li>
+                    <button type="button" class="compartilhar__destino" data-destino="copiar">
+                        <i class="fa-solid fa-link" aria-hidden="true"></i><span>Copiar link</span>
+                    </button>
+                </li>
+                <li data-compartilhar-nativo hidden>
+                    <button type="button" class="compartilhar__destino" data-destino="nativo">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i><span>Mais</span>
+                    </button>
+                </li>
+            </ul>
+
+            <p class="compartilhar__aviso" data-compartilhar-aviso role="status"></p>
+        </div>
+
+        <div class="compartilhar-fundo" data-compartilhar-fundo hidden></div>
+    </div>
+        </section>
+        <!-- /content -->
+        <!--footer -->
+        <footer class="rodape">
+        <div class="container">
+            <address class="endereco">
+                                Avenida Recife, 6205
+                - Jardim São Paulo
+                            - Recife
+                - PE
+                            - 50910-380 <br/>
+                                Fone: (81) 3455-5131 
+                                            </address>
+                <a href="http://www.voxtecnologia.com.br" title="Vox Tecnologia" >
+                    <img src="/dist/images/comum/logo-vox.svg">
+                </a>
+
+        </div>
+        </footer>
+        <!-- /footer -->
+    </section><!-- /container -->
+
+<script src="/dist/lib/npm/bootstrap.bundle.min.js"></script>
+<script src="/dist/lib/npm/jquery.min.js"></script>
+<script src="/dist/lib/js/lib.min.js"></script>
+<script src="/dist/lib/npm/jquery.mask.min.js"></script>
+<script src="/dist/lib/npm/parsley.min.js"></script>
+<script src="/dist/lib/npm/sweetalert2.min.js"></script>
+<script src="/dist/js/pt-br.js"></script>
+<script src="/dist/js/index.js"></script>
+<script src="/dist/js/valida-mask.js"></script>
+<script src="/dist/js/popup-homepage.js"></script>
+<script src="/dist/js/menu.js"></script>
+<script src="/dist/js/compartilhar.js"></script>
+<script>
+    (function () {
+        /*
+         * Tarduzindo os avisos do ParsleyValidator para portugues
+        */
+        window.ParsleyValidator.setLocale('pt-br');
+
+        /*
+         * Valida os formulários com o parsley
+         */
+
+        $('.form-base').parsley();
+
+        $('#formCalendario').submit(function (e) {
+            e.preventDefault();
+            return false;
+        });
+        
+    })($);
+</script>
+
+    <script src="/dist/js/search-materias.js"></script>
+
+<script type="text/javascript">window.NREUM||(NREUM={});NREUM.info={"beacon":"bam.nr-data.net","licenseKey":"0f2031a664","applicationID":"67094569","transactionName":"bgNaMRdUDUsCAhddXVdJexAWQQxVTAUKVUBQCWcWAFQRWws=","queueTime":0,"applicationTime":110,"atts":"QkRZR19OHkU=","errorBeacon":"bam.nr-data.net","agent":""}</script></body>
+</html>
