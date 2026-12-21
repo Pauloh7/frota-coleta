@@ -294,6 +294,9 @@ def read_edition(pdf: bytes, number: str) -> list[str]:
 
 class SigpubSource:
     name = "sigpub"
+    # At 2 and at 0.65 requests per second the site banned us. At one every 6 s the two weekdays
+    # collected (17 and 18/12/2026) still got 429s: README and examples/pace_amupe_2026-12-18.md.
+    min_interval_ms = 10_000
 
     def seed(self, run: str, **params: str) -> list[Task]:
         assoc, day = params["association"], params["day"]

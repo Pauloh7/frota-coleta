@@ -9,6 +9,11 @@ python -m fleet migrate                                         creates or updat
 python -m fleet store [<run> ...]                               finished runs, Redis → database
 python -m fleet seed-missing sigpub --association amupe --since 2026-12-01 [--limit 1]
                                                                 days the database does not have
+python -m fleet daily sigpub --association amupe --since 2026-12-01 [--limit 1] [--max-minutes 300]
+                                                                all of the above, unattended: seeds
+                                                                the missing days, collects, stores
+python -m fleet history sigpub --association amupe --since 2026-12-01
+                                                                the days collected, in Markdown
 python -m fleet demo [--workers 4] [--faults '{"p_5xx": 0.1}']
                                                                 everything in one process,
                                                                 with in-memory Redis
@@ -34,7 +39,7 @@ from prometheus_client import start_http_server
 from redis.asyncio import Redis
 from sqlalchemy import Engine, create_engine
 
-from . import archive, state, storage
+from . import archive, daily, state, storage
 from .config import Config
 from .fetcher import HttpFetcher
 from .queue import Queue, run_key
@@ -113,6 +118,44 @@ async def _worker(config: Config, until_empty: bool) -> None:
     finally:
         await fetcher.close()
         await r.aclose()
+
+
+async def _daily(config: Config, args: argparse.Namespace, until: date) -> int:
+    """Exit code 0 only if every day it took ended with a good verdict."""
+    engine = _engine(config)
+    storage.migrate(engine)
+    if config.metrics_port:
+        start_http_server(config.metrics_port)
+    stop = asyncio.Event()
+    with suppress(NotImplementedError):  # Windows has no signal handlers in the event loop
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
+    r = _redis(config)
+    fetcher = HttpFetcher(config.timeout_s)
+    try:
+        await _purge(config, Queue(r))
+        results = await daily.collect(
+            r,
+            engine,
+            fetcher,
+            config,
+            args.source,
+            args.since,
+            until,
+            limit=args.limit,
+            max_tries=args.max_tries,
+            max_minutes=args.max_minutes,
+            keep_items=not args.verdicts_only,
+            stop=stop,
+            association=args.association,
+        )
+    finally:
+        await fetcher.close()
+        await r.aclose()
+    for d in results:
+        print(f"{d.day}: {d.status}, {d.items} items in {d.seconds / 60:.0f} min ({d.run}) — {d.reason}")
+    if not results:
+        print(f"nothing to collect from {args.since} to {until}")
+    return 0 if daily.all_good(results) else 1
 
 
 async def _verify(config: Config, run_id: str, out: Path | None) -> int:
@@ -205,6 +248,19 @@ def main(argv: list[str] | None = None) -> int:
     ms.add_argument("--since", required=True, type=date.fromisoformat, help="YYYY-MM-DD")
     ms.add_argument("--until", type=date.fromisoformat, help="YYYY-MM-DD (default: yesterday, in Brasília)")
     ms.add_argument("--limit", type=int, default=1, help="how many days at most (default 1: the site limits by volume)")
+    da = sub.add_parser("daily", help="collect and store the missing days, unattended")
+    hi = sub.add_parser("history", help="print the days collected, in Markdown")
+    for command in (da, hi):
+        command_sources = command.add_subparsers(dest="source", required=True)
+        p = command_sources.add_parser("sigpub", help="a SIGPub gazette (diariomunicipal.com.br)")
+        p.add_argument("--association", required=True, help="e.g. amupe")
+        p.add_argument("--since", required=True, type=date.fromisoformat, help="YYYY-MM-DD")
+        p.add_argument("--until", type=date.fromisoformat, help="YYYY-MM-DD (default: yesterday, in Brasília)")
+        if command is da:
+            p.add_argument("--limit", type=int, default=1, help="how many days at most (default 1)")
+            p.add_argument("--max-tries", type=int, default=3, help="give up on a day after this many bad runs")
+            p.add_argument("--max-minutes", type=float, default=0, help="stop cleanly after this long (default: never)")
+            p.add_argument("--verdicts-only", action="store_true", help="store the verdicts and not the items")
     d = sub.add_parser("demo", help="run everything in one process against the target site")
     d.add_argument("--workers", type=int, default=4)
     d.add_argument("--faults", default="{}", help='JSON with the target site faults, e.g. {"p_5xx": 0.1}')
@@ -226,8 +282,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "store":
         return asyncio.run(_store(config, args.run))
-    if args.command == "seed-missing":
+    if args.command in ("seed-missing", "daily", "history"):
         until = args.until or datetime.now(BRASILIA).date() - timedelta(days=1)
+    if args.command == "daily":
+        return asyncio.run(_daily(config, args, until))
+    if args.command == "history":
+        records = storage.history(_engine(config), args.source, association=args.association)
+        print(daily.history_page(records, args.since, until), end="")
+        return 0
+    if args.command == "seed-missing":
         seeding = _seed_missing(config, args.source, args.since, until, args.limit, association=args.association)
         return asyncio.run(seeding)
     if args.command == "requeue-dead":

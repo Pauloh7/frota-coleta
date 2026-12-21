@@ -5,3 +5,5 @@ __pycache__/
 *.jsonl
 .ruff_cache/
 *.egg-info/
+# The data branch, checked out by scripts/data_branch.sh
+/data/

@@ -69,6 +69,9 @@ class ReadResult:
 
 class Source(Protocol):
     name: str
+    # The least time between two requests to its site, whatever the fleet was configured with: any
+    # worker on the queue may get its tasks, including one set up to hammer the local target site.
+    min_interval_ms: int
 
     def seed(self, run: str, **params: str) -> list[Task]: ...
 

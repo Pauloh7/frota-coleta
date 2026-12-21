@@ -1,6 +1,7 @@
 # scraping-fleet
 
 [![CI](https://github.com/Pauloh7/scraping-fleet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Pauloh7/scraping-fleet/actions/workflows/ci.yml)
+[![Coleta diária](https://github.com/Pauloh7/scraping-fleet/actions/workflows/daily.yml/badge.svg)](https://github.com/Pauloh7/scraping-fleet/actions/workflows/daily.yml)
 
 [English](README.md) · **Português**
 
@@ -62,6 +63,7 @@ português, porque são os do site.
   intervalo, somando todos os workers. O intervalo se ajusta sozinho (AIMD):
   - dobra no primeiro 429 de uma sequência e cai 2% a cada resposta boa;
   - nunca fica abaixo de um piso, que é 1,5 vez o intervalo em que veio o último 429;
+  - o que foi aprendido só é esquecido depois de uma hora sem pedidos;
   - a rajada de 429 dos pedidos que já estavam em voo conta uma vez só.
 
   Com `Retry-After`, a frota toda espera esse prazo. Sem ele, a pausa começa em
@@ -140,6 +142,13 @@ A segunda coleta fazia 0,65 pedido por segundo, medido no primeiro minuto. Ela l
 primeiro 429 antes de completar 10 minutos, com no máximo 283 respostas boas até ali, e
 o castigo voltou. Daí a hipótese de um limite por volume numa janela mais longa, e não
 por segundo. Ela não foi verificada: o site não publica a regra.
+
+Um pedido a cada 6 s ainda levou 429 nos dois dias coletados: 17/12/2026 (linha "Ritmo" da
+[tabela abaixo](#medido-em-20122026)) e 18/12/2026, cujo último veio 58 minutos depois do início,
+pelas [leituras do ritmo no Redis](examples/pace_amupe_2026-12-18.md). Nas mesmas leituras, o piso
+aprendido com os 429 some uma hora depois, com a execução ainda em andamento: o `record_ok` só o
+renovava quando o valor mudava. Agora toda resposta o renova, e o intervalo mínimo deste site é de
+10 s. Um dia inteiro a 10 s: ainda não verificado.
 
 ## O site-alvo
 
@@ -249,6 +258,37 @@ LIMIT 5;
 | Município de Itaíba | 22 |
 | Município de Carpina | 20 |
 
+## Coletado todo dia
+
+O workflow [Daily collection](.github/workflows/daily.yml) coleta no GitHub Actions o diário do dia
+anterior, e mais um dia enquanto faltar algum. O
+[branch `data`](https://github.com/Pauloh7/scraping-fleet/tree/data) mostra o resultado dia a dia,
+inclusive as execuções ruins.
+
+```
+python -m fleet daily sigpub --association amupe --since 2026-12-17 --limit 2 --max-minutes 300
+python -m fleet history sigpub --association amupe --since 2026-12-17
+```
+
+- **Um dia por vez** ([`fleet/daily.py`](fleet/daily.py)): cada um vai da semeadura ao banco antes
+  de o próximo começar. Se o tempo acaba, perde-se o dia em andamento, não os anteriores.
+- **As tarefas mortas ganham mais uma rodada** no fim do dia, quando a falha passageira do site já
+  passou. A que não era passageira morre de novo depois de um ou poucos pedidos.
+- **Um dia ruim é tentado de novo** nas chamadas seguintes, até `--max-tries` execuções (3). Depois
+  disso ele fica na página como não provado, para alguém olhar. O workflow fica vermelho quando um
+  dia que ele pegou não termina com veredito bom.
+- **O ritmo é da fonte**: no máximo um pedido a cada 10 s neste site, seja qual for a configuração
+  do worker que pegar a tarefa.
+- **Ali só ficam os vereditos** (`--verdicts-only`). As matérias são públicas, mas citam pessoas: 39
+  das 567 de 17/12/2026 trazem um CPF completo. Para guardá-las, rode com o seu próprio banco.
+
+Medido em 21/12/2026, no Windows, com o `daily` iniciado à mão: o diário de 18/12/2026 em 149 minutos,
+começando com um pedido a cada 6 s. Veredito `ok`, com anunciado = listado = detalhado = 606, igual aos
+606 códigos dos PDFs das 2 edições do dia, nenhuma tarefa morta e nenhuma matéria guardada. O
+veredito, os horários e as contagens de linhas do banco estão em
+[`examples/verdict_amupe_2026-12-18.json`](examples/verdict_amupe_2026-12-18.json). Uma coleta inteira
+no GitHub Actions: ainda não verificada, o workflow só roda depois de entrar no `main`.
+
 ## No Kubernetes, escalando com a fila
 
 [`k8s/`](k8s/) roda a frota com o [KEDA](https://keda.sh) decidindo quantos workers existem:
@@ -345,7 +385,7 @@ em [`tests/test_queue.py`](tests/test_queue.py).
 
 ## Testes
 
-`pytest -n 4`: 123 testes, que levam cerca de 20 s (21/12/2026). Usam um Redis em memória.
+`pytest -n 4`: 137 testes, que levam cerca de 20 s (21/12/2026). Usam um Redis em memória.
 Com `TEST_REDIS_URL`, os de fila e os de ponta a ponta rodam contra um servidor de verdade,
 cujo banco é **apagado** antes de cada teste. O [CI](.github/workflows/ci.yml) faz os dois, e
 também sobe a frota no compose com falhas ligadas e num cluster kind com KEDA, e exige
@@ -363,7 +403,7 @@ veredito `ok` nos dois.
   que devolvem tarefas agendadas ao mesmo tempo não as duplicam; tarefa reenfileirada volta
   inteira, com a contagem zerada; concluir a mesma tarefa duas vezes não estraga a contagem; o ritmo
   vale entre workers; 429 pausa o domínio; 429 seguidos alongam a pausa sem mexer no
-  ritmo; a rajada de 429 conta uma vez; o piso aprendido; sem 429, o intervalo volta ao
+  ritmo; a rajada de 429 conta uma vez; o piso aprendido, mantido enquanto há pedidos; sem 429, o intervalo volta ao
   mínimo.
 - **SIGPub** ([`tests/test_sigpub.py`](tests/test_sigpub.py)): páginas reais do diário da
   AMUPE, baixadas em 20/12/2026 (busca, listagem de um dia, listagem de duas páginas,
@@ -384,6 +424,10 @@ veredito `ok` nos dois.
   nada; item alterado ganha versão nova e a execução antiga mantém a dela; contagem errada e
   falha no meio não deixam nada para trás; quatro gravações ao mesmo tempo dão certo; execução
   incompleta não tem itens até ser corrigida; só os dias que faltam são semeados.
+- **Coleta diária** ([`tests/test_daily.py`](tests/test_daily.py)), sem rede: só os dias que
+  faltam, um depois do outro; a falha passageira ganha outra rodada; o dia ruim fica registrado e
+  uma hora se desiste dele; sem tempo, para de forma limpa e a chamada seguinte não pede nada duas
+  vezes; nenhum item fica para trás com `--verdicts-only`; a página diz que dias faltam.
 - **Ponta a ponta** ([`tests/test_end_to_end.py`](tests/test_end_to_end.py)): três
   workers contra o site-alvo.
   - Sem falhas e com falhas passageiras: `ok`, e cada item é comparado campo a campo com
@@ -418,8 +462,10 @@ veredito `ok` nos dois.
 - Se o Redis cair, os workers saem com o erro e o compose ou o Kubernetes os reinicia até ele
   voltar. A execução só continua de onde estava se o Redis guardou os dados: no Kubernetes ele
   grava num volume; no compose, só o que o contêiner salvou.
-- Nada roda o `store` e o `seed-missing` sozinho: eles são para um agendador, como o cron. Uma
-  execução terminada e não gravada em 7 dias é apagada do Redis pela próxima semeadura.
+- Uma execução terminada e não gravada em 7 dias é apagada do Redis pela próxima semeadura. O
+  `daily` grava cada dia sozinho; as semeadas à mão precisam do `store`.
+- O workflow diário começa com o Redis vazio, então um dia interrompido pelo limite de tempo
+  recomeça do zero. Com um Redis que dura, o `daily` continua de onde parou.
 - Os manifestos do Kubernetes não têm banco de dados, nem Prometheus, nem Grafana: os pods expõem `/metrics` e têm
   as anotações de costume, mas nada ali as lê.
 - Ler o PDF da edição de 467 páginas leva cerca de 42 s. A reserva é renovada nesse tempo

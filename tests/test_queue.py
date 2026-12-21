@@ -218,3 +218,29 @@ async def test_a_burst_of_429s_counts_once(redis):
     pauses = [await record_429(redis, "target", None, **args) for _ in range(12)]  # 12 requests in flight
     assert pauses[0] == 30 and all(0 < p <= 30 for p in pauses[1:])
     assert await current_interval(redis, "target", 100) == 200  # doubled once, not 12 times
+
+
+async def test_the_learned_pace_lasts_while_there_are_requests(redis):
+    args = {"min_ms": 100, "max_interval_ms": 10_000, "base_s": 30, "max_s": 900}
+    learned = ("fleet:pace:target:interval", "fleet:pace:target:floor")
+    await record_429(redis, "target", None, **args)
+    for _ in range(100):
+        await record_ok(redis, "target", 100)
+    assert await current_interval(redis, "target", 100) == 150  # at the floor: nothing left to change
+
+    async def almost_expired():
+        for key in learned:
+            await redis.expire(key, 5)
+
+    async def renewed():
+        return all([await redis.ttl(key) > 3000 for key in learned])
+
+    await almost_expired()
+    await record_ok(redis, "target", 100)
+    assert await renewed()
+    # A long ban, with only refusals, does not make the fleet forget the pace either.
+    await redis.set("fleet:pace:target:streak429", 3)
+    await redis.delete("fleet:pace:target:brake")
+    await almost_expired()
+    await record_429(redis, "target", None, **args)
+    assert await renewed()

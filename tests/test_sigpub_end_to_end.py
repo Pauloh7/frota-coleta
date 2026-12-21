@@ -36,6 +36,12 @@ DAY = "2026-12-17"
 ARCOVERDE, GARANHUNS = "44432", META["entity_id"]
 CONFIG = Config(domain_interval_ms=1, backoff_base_s=0.01, backoff_max_s=0.05, max_attempts=3, concurrency=4)
 
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    monkeypatch.setattr(SOURCES["sigpub"], "min_interval_ms", 0)
+
+
 RECORDED = {
     (ARCOVERDE, 1): "search_44432_2026-12-17.html",
     (GARANHUNS, 1): "search_paginated_p1.html",
