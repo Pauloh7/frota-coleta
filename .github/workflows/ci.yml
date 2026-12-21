@@ -87,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: kind create cluster --wait 90s
-      - run: docker build -t frota-coleta:local . && kind load docker-image frota-coleta:local
+      - run: docker build -t scraping-fleet:local . && kind load docker-image scraping-fleet:local
       - name: Install KEDA
         run: |
           kubectl apply --server-side -f "$KEDA"

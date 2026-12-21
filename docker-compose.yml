@@ -1,3 +1,5 @@
+name: scraping-fleet
+
 services:
   redis:
     image: redis:7-alpine

@@ -9,5 +9,5 @@ resources:
   - scaledobject.yaml
 # Built and loaded into the cluster locally. For a registry: kustomize edit set image.
 images:
-  - name: frota-coleta
+  - name: scraping-fleet
     newTag: local
