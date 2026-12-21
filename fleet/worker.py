@@ -92,10 +92,11 @@ class Worker:
         base = min(self.config.backoff_max_s, self.config.backoff_base_s * 2**attempts)
         return base * (0.5 + random.random())
 
-    async def _fetch(self, url: str) -> Response:
+    async def _fetch(self, url: str, source_min_ms: int) -> Response:
         dom = domain(url)
         c = self.config
-        waited = await wait_turn(self.r, dom, c.domain_interval_ms)
+        min_ms = max(c.domain_interval_ms, source_min_ms)
+        waited = await wait_turn(self.r, dom, min_ms)
         metrics.PACING_WAIT.labels(dom).observe(waited)
         start = time.perf_counter()
         response = await self.fetcher.fetch(url)
@@ -104,16 +105,16 @@ class Worker:
         metrics.REQUESTS.labels(dom, result).inc()
 
         if result == "ok":
-            metrics.INTERVAL.labels(dom).set(await record_ok(self.r, dom, c.domain_interval_ms) / 1000)
+            metrics.INTERVAL.labels(dom).set(await record_ok(self.r, dom, min_ms) / 1000)
             return response
         if result == "network":
             raise Failure("Network", response.network_error or "no response", transient=True)
         if result == "429":
             given = _retry_after(response)
-            pause = await record_429(
-                self.r, dom, given, c.domain_interval_ms, c.max_interval_ms, c.pause_429_s, c.max_pause_429_s
-            )
-            metrics.INTERVAL.labels(dom).set(await current_interval(self.r, dom, c.domain_interval_ms) / 1000)
+            pause = await record_429(self.r, dom, given, min_ms, c.max_interval_ms, c.pause_429_s, c.max_pause_429_s)
+            interval = await current_interval(self.r, dom, min_ms) / 1000
+            metrics.INTERVAL.labels(dom).set(interval)
+            log.warning("429 from %s: pausing %.0f s, then one request every %.1f s", dom, pause, interval)
             origin = "Retry-After" if given is not None else "no Retry-After, pause"
             raise Failure("RateLimit429", f"{origin} {pause:g}s", transient=True, min_wait_s=pause, deferral=True)
         if result == "5xx":
@@ -126,7 +127,7 @@ class Worker:
         source = SOURCES.get(t.source)
         if source is None:
             raise Failure("UnknownSource", t.source, transient=False)
-        response = await self._fetch(t.url)
+        response = await self._fetch(t.url, source.min_interval_ms)
         try:
             # Reading can be heavy (a PDF of hundreds of pages): in a thread, so the loop keeps going.
             result = await asyncio.to_thread(source.read, t, response)

@@ -181,6 +181,7 @@ class NoticesSource:
     """The target site's Notice Board: a single group, a paginated listing and one detail per notice."""
 
     name = "notices"
+    min_interval_ms = 0  # it is ours
 
     def seed(self, run: str, **params: str) -> list[Task]:
         return [Task(run=run, source=self.name, kind="listing", url=params["url"])]

@@ -1,0 +1,46 @@
+{
+  "run": "20261221T170427Z-2ee9",
+  "status": "ok",
+  "reason": "announced = listed = detailed = 606 in 193 groups, equal to the 606 ids of 2 independent checks",
+  "source": "sigpub",
+  "params": {
+    "association": "amupe",
+    "day": "2026-12-18"
+  },
+  "created_at": "2026-12-21T17:04:27+00:00",
+  "groups": 193,
+  "announced_total": 606,
+  "listed": 606,
+  "detailed": 606,
+  "groups_without_total": [],
+  "mismatched_groups": {},
+  "missing_detail": [],
+  "details_not_listed": [],
+  "checks": {
+    "expected": 2,
+    "read": 2,
+    "ids": 606
+  },
+  "in_check_not_in_listing": [],
+  "in_listing_not_in_check": [],
+  "open_tasks": 0,
+  "dead_tasks": 0,
+  "dead_by_reason": {},
+  "evidence": {
+    "source": "table `runs` of the SQLite written by `python -m fleet daily ... --verdicts-only`; tasks counted in the Redis set `fleet:run:<run>:seen`",
+    "created_at_utc": "2026-12-21 17:04:27.000000",
+    "stored_at_utc": "2026-12-21 19:33:08.000000",
+    "log": "2026-12-21 16:33:08,508 INFO fleet.daily 2026-12-18: ok in 8921 s",
+    "rows": {
+      "runs": 1,
+      "items": 0,
+      "run_items": 0
+    },
+    "tasks": {
+      "article": 606,
+      "listing": 198,
+      "edition": 2,
+      "entities": 1
+    }
+  }
+}

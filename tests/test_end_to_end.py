@@ -77,7 +77,7 @@ async def test_transient_faults_end_ok_and_equal_to_the_source(redis):
     assert counts.get("listing_truncated", 0) > 0
 
 
-async def test_site_limit_without_retry_after_ends_ok_without_using_attempts(redis):
+async def test_site_limit_without_retry_after_ends_ok_without_using_attempts(redis, caplog):
     # Like the Apache at diariomunicipal.com.br on 20/12/2026: 429 without Retry-After, and a
     # client that goes over the limit is banned for a while. All workers share one IP (127.0.0.1).
     faults = Faults(rate_limit_rps=40, retry_after=False, penalty_s=0.3)
@@ -88,6 +88,7 @@ async def test_site_limit_without_retry_after_ends_ok_without_using_attempts(red
     assert v["status"] == "ok", v
     assert v["items"] == expected(130)
     assert counts.get("429", 0) > 0  # the limit was really hit
+    assert sum("429 from" in r.getMessage() for r in caplog.records) == counts["429"]
     # The pacing learned: each time the site refuses, the 12 requests in flight (3 workers × 4)
     # come back with 429, but the fleet stops and slows down instead of insisting during the ban.
     # In the first real run (fixed 1 s pause) there were 956 refusals for 486 good responses.

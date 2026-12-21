@@ -9,6 +9,9 @@ response. It never drops below the minimum nor below the learned floor
 (`fleet:pace:{dom}:floor`): 1.5 times the interval at which the last 429 came. Without the
 floor, the fleet would speed up to the same limit again and get banned again; at
 diariomunicipal.com.br both bans lasted 15 to 30 min (20/12/2026).
+Every answer, good or 429, renews what was learned: it is only forgotten after `TTL_S`
+without requests. Renewing only when the value changed lost it in the middle of a run: at
+the floor nothing changes (seen on 21/12/2026, examples/pace_amupe_2026-12-18.md).
 
 Pause on a 429: with Retry-After, the whole fleet waits that long. Without it (the Apache at
 diariomunicipal.com.br does not send it, seen on 20/12/2026), the pause starts at `base_s`
@@ -53,6 +56,12 @@ async def wait_turn(redis: Redis, dom: str, min_ms: int) -> float:
         waited += pause
 
 
+async def _renew(redis: Redis, dom: str) -> None:
+    """The site answered: what was learned about it is still in use."""
+    for suffix in ("interval", "floor"):
+        await redis.expire(_key(dom, suffix), TTL_S)
+
+
 async def pause_domain(redis: Redis, dom: str, seconds: float) -> None:
     """Makes the whole fleet wait `seconds` before the next request to the domain."""
     await redis.set(_key(dom), "429", px=max(1, int(seconds * 1000)))
@@ -85,6 +94,7 @@ async def record_429(
         floor = int(await redis.get(_key(dom, "floor")) or 0)
         await redis.set(_key(dom, "floor"), min(max_interval_ms, max(floor, int(current * 1.5))), ex=TTL_S)
         await redis.set(_key(dom, "interval"), min(max_interval_ms, max(current * 2, min_ms)), ex=TTL_S)
+    await _renew(redis, dom)
     pause = retry_after_s if retry_after_s is not None else min(max_s, base_s * 2 ** (streak - 1))
     await redis.set(_key(dom, "brake"), "1", px=max(1, int(pause * 1000)))
     await pause_domain(redis, dom, pause)
@@ -99,4 +109,5 @@ async def record_ok(redis: Redis, dom: str, min_ms: int) -> int:
     new = max(min_ms, floor, int(current * RELIEF_FACTOR))
     if new != current:
         await redis.set(_key(dom, "interval"), new, ex=TTL_S)
+    await _renew(redis, dom)
     return new

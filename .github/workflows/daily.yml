@@ -1,0 +1,66 @@
+name: Daily collection
+
+# Collects the AMUPE gazette of the day before and keeps, on the `data` branch, the verdict of
+# every run and a page with the days collected. The articles themselves are not kept: they are
+# public, but they name people, some with their CPF (the Brazilian tax id), and this repository
+# is not the place to publish them again.
+
+on:
+  schedule:
+    # 04:37 in Brasília. Not at the start of the hour, when GitHub delays scheduled runs the most.
+    - cron: "37 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-collection
+  cancel-in-progress: false
+
+env:
+  SINCE: "2026-12-17"
+
+jobs:
+  collect:
+    name: Collect the gazette
+    runs-on: ubuntu-latest
+    # The 807 requests of 18/12/2026 take about 135 minutes at one every 10 s, and there may be two
+    # days to collect. GitHub stops a job at 360.
+    timeout-minutes: 345
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 2s --health-retries 15
+    env:
+      FLEET_REDIS_URL: redis://127.0.0.1:6379/0
+      FLEET_DATABASE_URL: sqlite:///data/fleet.db
+      FLEET_CONCURRENCY: "2"
+      FLEET_PAUSE_429_S: "60"
+      FLEET_TIMEOUT_S: "60"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install .
+
+      - name: History from the data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/data_branch.sh fetch
+
+      # Yesterday, and one more day while some are missing. Red if a day it took is not proven complete.
+      - name: Collect
+        run: >
+          python -m fleet daily sigpub --association amupe --since "$SINCE"
+          --limit 2 --max-minutes 300 --verdicts-only
+
+      - name: Save the verdicts to the data branch
+        if: ${{ !cancelled() }}
+        run: |
+          python -m fleet history sigpub --association amupe --since "$SINCE" > history.md
+          cat history.md >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/data_branch.sh save history.md

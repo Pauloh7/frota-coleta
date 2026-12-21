@@ -19,7 +19,8 @@ class Config:
     # 127.0.0.1 and not localhost: on Windows the async client tries ::1 first, and the
     # Docker Desktop IPv6 forward does not answer (timeout, measured on 20/12/2026).
     redis_url: str = "redis://127.0.0.1:6379/0"
-    # Minimum interval between two requests to the same domain, across the whole fleet.
+    # Minimum interval between two requests to the same domain, across the whole fleet. A source
+    # may ask for a longer one (`min_interval_ms`), and then that is the minimum.
     domain_interval_ms: int = 50
     # Ceiling of the adaptive interval, which doubles on each 429 (see pacing.py).
     max_interval_ms: int = 30_000

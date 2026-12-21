@@ -6,7 +6,8 @@ Tables:
   its content changed, so nothing is overwritten and nothing is repeated;
 - `run_items`: which versions each run saw. It rebuilds any run exactly as it was collected.
 
-The items of a run are only stored when its verdict is good. An incomplete run leaves its
+The items of a run are only stored when its verdict is good (and never with `keep_items=False`,
+for a database that will be public: a gazette names people). An incomplete run leaves its
 verdict here and no items: a query over `items` never mixes in half a day.
 
 Everything about a run goes in one transaction. When two processes store the same thing at the
@@ -111,6 +112,22 @@ class Stored:
     already: bool = False  # it was in the database with a good verdict: nothing was done
 
 
+@dataclass
+class Record:
+    """A stored run of a source collected by day."""
+
+    day: str
+    run: str
+    status: str
+    items: int  # how many it read, stored or not
+    minutes: float  # from its creation to the database
+    reason: str
+
+    @property
+    def good(self) -> bool:
+        return self.status in GOOD_STATUSES
+
+
 def migrate(engine: Engine) -> None:
     """Creates or updates the tables."""
     config = AlembicConfig()
@@ -129,11 +146,11 @@ def _utc_now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None, microsecond=0)
 
 
-def store_run(engine: Engine, verdict: dict[str, Any], items: list[dict[str, Any]]) -> Stored:
+def store_run(engine: Engine, verdict: dict[str, Any], items: list[dict[str, Any]], keep_items: bool = True) -> Stored:
     """Stores a finished run. Doing it again changes nothing, unless the verdict was bad before."""
     for attempt in range(ATTEMPTS):
         try:
-            return _store_run(engine, verdict, items)
+            return _store_run(engine, verdict, items, keep_items)
         except (IntegrityError, OperationalError):
             if attempt == ATTEMPTS - 1:
                 raise
@@ -141,14 +158,14 @@ def store_run(engine: Engine, verdict: dict[str, Any], items: list[dict[str, Any
     raise AssertionError("unreachable")
 
 
-def _store_run(engine: Engine, verdict: dict[str, Any], items: list[dict[str, Any]]) -> Stored:
+def _store_run(engine: Engine, verdict: dict[str, Any], items: list[dict[str, Any]], keep_items: bool) -> Stored:
     run_id, status, source = verdict["run"], verdict["status"], verdict["source"]
     if status in ("running", "not_found"):
         raise ValueError(f"run {run_id} is {status}: only a finished run can be stored")
     good = status in GOOD_STATUSES
     if good and len({i["id"] for i in items}) != verdict["detailed"]:
         raise ValueError(f"run {run_id}: {len(items)} items to store, the verdict says {verdict['detailed']}")
-    kept = items if good else []
+    kept = items if good and keep_items else []
 
     with Session(engine) as session, session.begin():
         run = session.get(Run, run_id)
@@ -198,6 +215,24 @@ def good_runs(engine: Engine, source: str) -> list[dict[str, Any]]:
     """The parameters of every run of the source stored with a good verdict."""
     with Session(engine) as session:
         return list(session.scalars(select(Run.params).where(Run.source == source, Run.status.in_(GOOD_STATUSES))))
+
+
+def history(engine: Engine, source: str, **params: str) -> list[Record]:
+    """Every stored run of a source collected by day, with these other parameters, oldest first."""
+    with Session(engine) as session:
+        runs = session.scalars(select(Run).where(Run.source == source).order_by(Run.created_at, Run.id)).all()
+        return [
+            Record(
+                day=r.params["day"],
+                run=r.id,
+                status=r.status,
+                items=r.verdict["detailed"],
+                minutes=(r.stored_at - r.created_at).total_seconds() / 60,
+                reason=r.verdict.get("reason", ""),
+            )
+            for r in runs
+            if {k: v for k, v in r.params.items() if k != "day"} == params
+        ]
 
 
 def days_back(until: date, since: date) -> Iterator[date]:
