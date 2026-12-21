@@ -7,12 +7,13 @@ generated. In the others, the verdict must never be `ok`.
 from __future__ import annotations
 
 import asyncio
+import time
 from decimal import Decimal
 
 from fleet import state
 from fleet.config import Config
 from fleet.fetcher import HttpFetcher
-from fleet.queue import Queue
+from fleet.queue import RUNS, Queue
 from fleet.sources import SOURCES
 from fleet.tasks import Task
 from fleet.worker import run
@@ -136,3 +137,88 @@ async def test_listed_notice_returning_404_prevents_ok(redis):
         v = await collect(redis, base, before=ghost_notice)
     assert v["status"] == "incomplete", v
     assert v["dead_by_reason"] == {"Status404": 1}
+
+
+async def test_reading_longer_than_the_claim_timeout_happens_once(redis, monkeypatch):
+    # The PDF of the real run: 42 s of parsing against a 30 s timeout, so it was downloaded twice.
+    source, read = SOURCES["notices"], SOURCES["notices"].read
+    listings = []
+
+    def slow_read(task, response):
+        if task.kind == "listing":
+            listings.append(task.url)
+            end = time.perf_counter() + 0.8  # busy, like a parser, and not asleep
+            while time.perf_counter() < end:
+                pass
+        return read(task, response)
+
+    monkeypatch.setattr(source, "read", slow_read)
+    config = Config(**{**FAST.__dict__, "claim_timeout_ms": 300})
+    with target_site(20) as (base, _):
+        v = await collect(redis, base, config=config)
+    assert v["status"] == "ok", v
+    assert len(listings) == 1
+
+
+async def test_bug_in_our_code_ends_as_a_dead_task_with_the_exception(redis, monkeypatch):
+    source, read = SOURCES["notices"], SOURCES["notices"].read
+
+    def buggy_read(task, response):
+        if task.url.endswith("/notices/7"):
+            raise KeyError("amount")
+        return read(task, response)
+
+    monkeypatch.setattr(source, "read", buggy_read)
+    config = Config(**{**FAST.__dict__, "max_attempts": 3})
+    with target_site(20) as (base, _):
+        v = await collect(redis, base, config=config)
+    assert v["status"] == "incomplete", v
+    assert v["dead_by_reason"] == {"UnexpectedError (after 3 attempts)": 1}
+
+
+async def test_task_that_kills_every_worker_is_given_up_on(redis):
+    config = Config(**{**FAST.__dict__, "claim_timeout_ms": 50, "max_deliveries": 3})
+
+    async def three_deaths(queue: Queue, run_id: str) -> None:
+        for i in range(3):
+            assert await queue.claim(f"dead-{i}", block_ms=10)
+            await asyncio.sleep(0.1)
+
+    with target_site(20) as (base, app):
+        v = await collect(redis, base, config=config, before=three_deaths)
+    assert v["status"] == "error", v
+    assert v["dead_by_reason"] == {"Undeliverable (after 3 deliveries)": 1}
+    assert not app.state.counts  # it was not even tried a fourth time
+
+
+async def test_dead_tasks_requeued_after_the_fix_complete_the_run(redis):
+    with target_site(130, Faults(layout_v2_from=3)) as (base, app):
+        v = await collect(redis, base)
+        assert v["status"] == "incomplete" and v["dead_tasks"] == 5, v
+        app.state.faults.layout_v2_from = None  # "the reader was fixed"
+        queue = Queue(redis, FAST.claim_timeout_ms)
+        assert await queue.requeue_dead(v["run"], only="UnknownStructure") == 5
+        assert (await state.verdict(redis, queue, v["run"]))["status"] == "running"
+        fetcher = HttpFetcher(timeout_s=10)
+        await asyncio.wait_for(run(redis, fetcher, FAST, until_empty=True), timeout=60)
+        await fetcher.close()
+    assert (await state.verdict(redis, queue, v["run"]))["status"] == "ok"
+    assert await state.items(redis, v["run"]) == expected(130)
+
+
+async def test_purge_leaves_nothing_of_old_runs_and_spares_the_others(redis):
+    # A run with dead tasks and checks fills every kind of key.
+    with target_site(130, Faults(layout_v2_from=3)) as (base, _):
+        old = (await collect(redis, base))["run"]
+        recent = (await collect(redis, base))["run"]
+    queue = Queue(redis)
+    unfinished = await state.create_run(redis, queue, SOURCES["notices"], url="http://target/notices")
+    week = 7 * 24 * 3600
+    for r in (old, unfinished):
+        await redis.zadd(RUNS, {r: time.time() - week - 1})
+    before = {k async for k in redis.scan_iter(f"fleet:run:{recent}:*")}
+    assert await queue.purge_runs(week) == [old]
+    assert [k async for k in redis.scan_iter(f"fleet:run:{old}:*")] == []
+    assert {k async for k in redis.scan_iter(f"fleet:run:{recent}:*")} == before
+    assert (await state.verdict(redis, queue, unfinished))["status"] == "running"
+    assert await redis.zscore(RUNS, old) is None

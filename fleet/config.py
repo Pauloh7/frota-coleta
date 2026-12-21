@@ -31,8 +31,13 @@ class Config:
     max_deferrals: int = 40
     backoff_base_s: float = 0.5
     backoff_max_s: float = 30.0
-    # A task claimed and not acknowledged after this goes to another worker (the worker died).
+    # A claim not renewed for this long goes to another worker (the worker died). The worker
+    # renews it every third of this while the task runs, so it does not limit the task itself.
     claim_timeout_ms: int = 30_000
+    # How many workers may die holding the same task before the task is given up on.
+    max_deliveries: int = 5
+    # Seeding a run deletes the finished ones older than this, so Redis does not grow forever.
+    run_ttl_s: float = 7 * 24 * 3600
     concurrency: int = 8
     timeout_s: float = 20.0
     metrics_port: int = 0  # 0 = do not expose /metrics
@@ -50,6 +55,8 @@ class Config:
             backoff_base_s=_float("FLEET_BACKOFF_BASE_S", cls.backoff_base_s),
             backoff_max_s=_float("FLEET_BACKOFF_MAX_S", cls.backoff_max_s),
             claim_timeout_ms=_int("FLEET_CLAIM_TIMEOUT_MS", cls.claim_timeout_ms),
+            max_deliveries=_int("FLEET_MAX_DELIVERIES", cls.max_deliveries),
+            run_ttl_s=_float("FLEET_RUN_TTL_S", cls.run_ttl_s),
             concurrency=_int("FLEET_CONCURRENCY", cls.concurrency),
             timeout_s=_float("FLEET_TIMEOUT_S", cls.timeout_s),
             metrics_port=_int("FLEET_METRICS_PORT", cls.metrics_port),

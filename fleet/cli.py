@@ -4,6 +4,7 @@ python -m fleet seed notices http://localhost:8001/notices      creates a run
 python -m fleet seed sigpub --association amupe --day 2026-12-17
 python -m fleet worker [--until-empty]                          runs a worker
 python -m fleet verify <run> [--out items.jsonl]
+python -m fleet requeue-dead <run> [--only UnknownStructure]    tries the dead tasks again
 python -m fleet demo [--workers 4] [--faults '{"p_5xx": 0.1}']
                                                                 everything in one process,
                                                                 with in-memory Redis
@@ -28,9 +29,11 @@ from redis.asyncio import Redis
 from . import state
 from .config import Config
 from .fetcher import HttpFetcher
-from .queue import Queue
+from .queue import Queue, run_key
 from .sources import SOURCES
 from .worker import run
+
+log = logging.getLogger("fleet.cli")
 
 GOOD_STATUSES = ("ok", "confirmed_empty")
 
@@ -43,6 +46,9 @@ async def _seed(config: Config, source: str, params: dict[str, str]) -> None:
     r = _redis(config)
     queue = Queue(r, config.claim_timeout_ms)
     await queue.setup()
+    purged = await queue.purge_runs(config.run_ttl_s)
+    if purged:
+        log.info("purged %d finished runs older than %g days", len(purged), config.run_ttl_s / 86400)
     print(await state.create_run(r, queue, SOURCES[source], **params))
     await r.aclose()
 
@@ -69,6 +75,19 @@ async def _verify(config: Config, run_id: str, out: Path | None) -> int:
     await r.aclose()
     print(json.dumps(v, ensure_ascii=False, indent=2))
     return 0 if v["status"] in GOOD_STATUSES else 1
+
+
+async def _requeue_dead(config: Config, run_id: str, only: str | None) -> int:
+    r = _redis(config)
+    queue = Queue(r)
+    await queue.setup()
+    if not await r.exists(run_key(run_id, "meta")):
+        print(f"run not found: {run_id}", file=sys.stderr)
+        await r.aclose()
+        return 1
+    print(f"{await queue.requeue_dead(run_id, only)} tasks requeued")
+    await r.aclose()
+    return 0
 
 
 def _start_target(faults_json: str, count: int) -> tuple[str, object]:
@@ -123,6 +142,9 @@ def main(argv: list[str] | None = None) -> int:
     v = sub.add_parser("verify", help="print the run's verdict; exit code 0 only for ok/confirmed_empty")
     v.add_argument("run")
     v.add_argument("--out", type=Path, help="write the items as JSON lines")
+    q = sub.add_parser("requeue-dead", help="publish the run's dead tasks again, once their cause is fixed")
+    q.add_argument("run")
+    q.add_argument("--only", metavar="CLASS", help="only this failure class, e.g. UnknownStructure")
     d = sub.add_parser("demo", help="run everything in one process against the target site")
     d.add_argument("--workers", type=int, default=4)
     d.add_argument("--faults", default="{}", help='JSON with the target site faults, e.g. {"p_5xx": 0.1}')
@@ -139,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "verify":
         return asyncio.run(_verify(config, args.run, args.out))
+    if args.command == "requeue-dead":
+        return asyncio.run(_requeue_dead(config, args.run, args.only))
     return asyncio.run(_demo(config, args.workers, args.faults, args.count))
 
 

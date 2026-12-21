@@ -3,16 +3,18 @@
 - `fleet:tasks` (stream, group `fleet`): tasks ready to run. Each worker claims with
   XREADGROUP; a task only leaves the stream (XACK + XDEL) when it ends, done or dead.
   So XLEN is the real size of the work left, which an autoscaler can read.
-- A task claimed by a worker that died comes back through XAUTOCLAIM after
-  `claim_timeout_ms`.
+- A worker renews the claim of the task it is running (`renew`). A task whose worker died
+  stops being renewed and comes back through XAUTOCLAIM after `claim_timeout_ms`.
 - `fleet:scheduled` (sorted set, score = when it may run): tasks waiting for their next
-  attempt. One worker at a time (lock `fleet:clock`) moves them back to the stream.
-- Per run:
+  attempt. Any worker moves the due ones back to the stream, in one atomic script: a task
+  is never lost nor duplicated on the way, whoever runs it and wherever it dies.
+- `fleet:runs` (sorted set, score = when it was seeded or last requeued)
+- Per run (see RUN_KEYS for all of them, including the ones state.py writes):
   - `fleet:run:{id}:seen`  tasks already published (the same URL is never published twice)
   - `fleet:run:{id}:open`  tasks not finished yet. A task leaves the set through SREM, which
                            can repeat without breaking the count if two copies of the same
                            task finish.
-  - `fleet:run:{id}:dead`  task → reason, for the ones we gave up on
+  - `fleet:run:{id}:dead`  task → reason and the task itself, for the ones we gave up on
 """
 
 from __future__ import annotations
@@ -29,7 +31,58 @@ from .tasks import Task
 STREAM = "fleet:tasks"
 GROUP = "fleet"
 SCHEDULED = "fleet:scheduled"
-CLOCK = "fleet:clock"
+RUNS = "fleet:runs"
+
+# Every key a run may have. Purging a run deletes them all at once: a verdict over half of
+# them (the dead tasks gone, the items still there) could come out `ok` by mistake.
+RUN_KEYS = (
+    "seen",
+    "open",
+    "dead",
+    "meta",
+    "groups",
+    "announced",
+    "conflicts",
+    "listed",
+    "items",
+    "checks_expected",
+    "checks_read",
+    "check_ids",
+)
+
+# KEYS: scheduled, stream. ARGV: now, batch.
+RELEASE_LUA = """
+local due = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, ARGV[2])
+for _, member in ipairs(due) do
+  redis.call('ZREM', KEYS[1], member)
+  redis.call('XADD', KEYS[2], '*', 'task', member)
+end
+return #due
+"""
+
+# KEYS: stream. ARGV: group, consumer, message id. JUSTID: a renewal is not a delivery.
+RENEW_LUA = """
+local entry = redis.call('XPENDING', KEYS[1], ARGV[1], ARGV[3], ARGV[3], 1)
+if #entry == 0 or entry[1][2] ~= ARGV[2] then return 0 end
+redis.call('XCLAIM', KEYS[1], ARGV[1], ARGV[2], 0, ARGV[3], 'JUSTID')
+return 1
+"""
+
+# KEYS: dead, open, stream. ARGV: task key, task json.
+REQUEUE_LUA = """
+if redis.call('HDEL', KEYS[1], ARGV[1]) == 0 then return 0 end
+redis.call('SADD', KEYS[2], ARGV[1])
+redis.call('XADD', KEYS[3], '*', 'task', ARGV[2])
+return 1
+"""
+
+# KEYS: runs, open, then every key of the run. ARGV: run.
+PURGE_LUA = """
+if redis.call('SCARD', KEYS[2]) > 0 then return 0 end
+for i = 2, #KEYS do redis.call('DEL', KEYS[i]) end
+redis.call('ZREM', KEYS[1], ARGV[1])
+return 1
+"""
 
 
 def run_key(run: str, name: str) -> str:
@@ -40,12 +93,23 @@ def run_key(run: str, name: str) -> str:
 class Claim:
     message_id: str
     task: Task
+    consumer: str
+    deliveries: int = 1  # how many times a worker got this message, this one included
+
+
+def failure_class(reason: str) -> str:
+    """ "Blocked (after 3 attempts): …" → "Blocked"."""
+    return reason.split(":", 1)[0].split(" (", 1)[0]
 
 
 class Queue:
     def __init__(self, redis: Redis, claim_timeout_ms: int = 30_000):
         self.r = redis
         self.claim_timeout_ms = claim_timeout_ms
+        self._release = redis.register_script(RELEASE_LUA)
+        self._renew = redis.register_script(RENEW_LUA)
+        self._requeue = redis.register_script(REQUEUE_LUA)
+        self._purge = redis.register_script(PURGE_LUA)
 
     async def setup(self) -> None:
         try:
@@ -71,12 +135,18 @@ class Queue:
         )
         if recovered:
             msg_id, fields = recovered[0]
-            return Claim(msg_id, Task.model_validate_json(fields["task"]))
+            entry = await self.r.xpending_range(STREAM, GROUP, min=msg_id, max=msg_id, count=1)
+            deliveries = entry[0]["times_delivered"] if entry else 1
+            return Claim(msg_id, Task.model_validate_json(fields["task"]), consumer, deliveries)
         reply = await self.r.xreadgroup(GROUP, consumer, {STREAM: ">"}, count=1, block=block_ms)
         if not reply:
             return None
         msg_id, fields = reply[0][1][0]
-        return Claim(msg_id, Task.model_validate_json(fields["task"]))
+        return Claim(msg_id, Task.model_validate_json(fields["task"]), consumer)
+
+    async def renew(self, claim: Claim) -> bool:
+        """Restarts the claim's timeout. False if the task is no longer this consumer's."""
+        return bool(await self._renew(keys=[STREAM], args=[GROUP, claim.consumer, claim.message_id]))
 
     async def done(self, claim: Claim) -> None:
         t = claim.task
@@ -98,7 +168,13 @@ class Queue:
 
     async def kill(self, claim: Claim, reason: str) -> None:
         t = claim.task
-        record = {"kind": t.kind, "url": t.url, "reason": reason, "attempts": t.attempts + 1}
+        record = {
+            "kind": t.kind,
+            "url": t.url,
+            "reason": reason,
+            "attempts": t.attempts + 1,
+            "task": t.model_dump(),  # what requeue_dead publishes again
+        }
         async with self.r.pipeline(transaction=True) as p:
             p.hset(run_key(t.run, "dead"), t.key(), json.dumps(record, ensure_ascii=False))
             p.srem(run_key(t.run, "open"), t.key())
@@ -107,19 +183,8 @@ class Queue:
             await p.execute()
 
     async def release_scheduled(self, batch: int = 200) -> int:
-        """Moves back to the stream the tasks whose wait is over. One worker at a time does it."""
-        if not await self.r.set(CLOCK, "1", nx=True, px=5000):
-            return 0
-        try:
-            due = await self.r.zrangebyscore(SCHEDULED, 0, time.time(), start=0, num=batch)
-            for member in due:
-                async with self.r.pipeline(transaction=True) as p:
-                    p.zrem(SCHEDULED, member)
-                    p.xadd(STREAM, {"task": member})
-                    await p.execute()
-            return len(due)
-        finally:
-            await self.r.delete(CLOCK)
+        """Moves back to the stream the tasks whose wait is over."""
+        return await self._release(keys=[SCHEDULED, STREAM], args=[time.time(), batch])
 
     async def pending(self) -> int:
         """Tasks left across the whole fleet: in the stream (ready or claimed) and scheduled."""
@@ -131,3 +196,31 @@ class Queue:
     async def dead(self, run: str) -> dict[str, dict]:
         raw = await self.r.hgetall(run_key(run, "dead"))
         return {k: json.loads(v) for k, v in raw.items()}
+
+    async def requeue_dead(self, run: str, only: str | None = None) -> int:
+        """Publishes the run's dead tasks again, with a clean count of attempts.
+
+        For after the cause was fixed (a reader updated to the new layout, for example).
+        `only` limits it to one failure class ("UnknownStructure").
+        """
+        count = 0
+        for key, record in (await self.dead(run)).items():
+            if only and failure_class(record["reason"]) != only:
+                continue
+            task = Task.model_validate(
+                {**record["task"], "attempts": 0, "deferrals": 0, "last_error": record["reason"]}
+            )
+            keys = [run_key(run, "dead"), run_key(run, "open"), STREAM]
+            count += await self._requeue(keys=keys, args=[key, task.model_dump_json()])
+        if count:
+            await self.r.zadd(RUNS, {run: time.time()})
+        return count
+
+    async def purge_runs(self, older_than_s: float) -> list[str]:
+        """Deletes everything about the runs seeded (or requeued) before that, except unfinished ones."""
+        purged = []
+        for run in await self.r.zrangebyscore(RUNS, "-inf", time.time() - older_than_s):
+            keys = [RUNS, run_key(run, "open"), *(run_key(run, name) for name in RUN_KEYS)]
+            if await self._purge(keys=keys, args=[run]):
+                purged.append(run)
+        return purged

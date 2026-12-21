@@ -9,7 +9,7 @@ REQUESTS = Counter(
 )
 TASKS = Counter(
     "fleet_tasks_total",
-    "Tasks processed, by kind and outcome (done, deferred, retried, dead)",
+    "Tasks processed, by kind and outcome (done, deferred, retried, dead, lost)",
     ["kind", "outcome"],
 )
 READ_ERRORS = Counter(

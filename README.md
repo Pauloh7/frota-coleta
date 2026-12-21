@@ -1,5 +1,7 @@
 # frota-coleta
 
+[![CI](https://github.com/Pauloh7/frota-coleta/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Pauloh7/frota-coleta/actions/workflows/ci.yml)
+
 **English** · [Português](README.pt-BR.md)
 
 Distributed scraping that proves it got everything. Several workers share a Redis Streams
@@ -35,14 +37,19 @@ data if it was read in full, and whatever was not is recorded with its reason.
 
 - **Queue** ([`fleet/queue.py`](fleet/queue.py)): a task only leaves the stream
   (`XACK` + `XDEL`) when it ends, done or dead. So `XLEN` is the work really left, and it is
-  the number an autoscaler can read. A task claimed by a worker that died goes to another
-  one through `XAUTOCLAIM` after the claim timeout.
+  the number an autoscaler can read. A worker renews the claim of the task it is running,
+  so a slow task keeps its owner; the task of a worker that died goes to another one
+  through `XAUTOCLAIM` after the claim timeout. What must happen in one step (moving a due
+  retry back to the stream, renewing only a claim still held, requeueing, purging) is a
+  Lua script.
 - **Retries** ([`fleet/worker.py`](fleet/worker.py)): network errors, 5xx, incomplete
   pages and block pages come back with exponential backoff and jitter, up to
   `FLEET_MAX_ATTEMPTS`. An unknown layout, a page that contradicts itself and a 404 for
   something the listing itself showed die at once: trying again does not fix them, and
   someone needs to look. A 429 is the site's problem, not the task's: the task is deferred
-  without using up an attempt, up to `FLEET_MAX_DEFERRALS`.
+  without using up an attempt, up to `FLEET_MAX_DEFERRALS`. An exception in our own code
+  counts as an attempt and ends as a dead task with the exception as its reason. A task that
+  takes down every worker that picks it up is given up on after `FLEET_MAX_DELIVERIES`.
 - **Pacing** ([`fleet/pacing.py`](fleet/pacing.py)): before each request the worker must
   take the key `fleet:pace:{domain}` with `SET NX PX`. Only one worker gets it per interval,
   across the whole fleet. The interval adapts by itself (AIMD):
@@ -173,6 +180,16 @@ and Prometheus at <http://localhost:9090>. To change the number of workers:
 
 `fleet verify` exits with code 0 only for `ok` and `confirmed_empty`, so it can gate a pipeline.
 
+When a run ends `incomplete` and the cause is fixed (a reader updated to the new layout, for
+example), only the dead tasks run again, and the verdict is computed over the whole run:
+
+```
+docker compose run --rm --no-deps worker python -m fleet requeue-dead <run> --only UnknownStructure
+```
+
+Seeding a run deletes from Redis the finished ones seeded or requeued more than 7 days ago
+(`FLEET_RUN_TTL_S`), so export with `verify --out` what you want to keep.
+
 ## Measured on 20/12/2026
 
 Windows 11, Docker Desktop 29.7.2, Python 3.12. These runs used commit
@@ -226,7 +243,10 @@ own test in [`tests/test_queue.py`](tests/test_queue.py).
 
 ## Tests
 
-`pytest`: 87 tests, about 18 s (20/12/2026).
+`pytest -n 4`: 108 tests, about 15 s (21/12/2026). They use an in-memory Redis. With
+`TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
+**erased** before each test. [CI](.github/workflows/ci.yml) does both, and also starts the
+fleet on compose with faults switched on and requires an `ok` verdict.
 
 - **Target site reader** ([`tests/test_notices.py`](tests/test_notices.py)): the HTML the
   site itself generates, and mutations of it. First, middle and last row removed; `td`
@@ -236,8 +256,10 @@ own test in [`tests/test_queue.py`](tests/test_queue.py).
   format. No mutation comes out as a page read with fewer notices.
 - **Queue and pacing** ([`tests/test_queue.py`](tests/test_queue.py)): the same URL is not
   published twice; a rescheduled task only comes back after its wait; a dead worker's task
-  goes to another; finishing the same task twice does not break the count; pacing holds
-  across workers; a 429 pauses the domain; 429s in a row lengthen the pause without
+  goes to another; a renewed claim does not, and renewing never steals a task back;
+  workers releasing retries at the same time do not duplicate them; a requeued task comes
+  back whole, with a clean count; finishing the same task twice does not break the count;
+  pacing holds across workers; a 429 pauses the domain; 429s in a row lengthen the pause without
   changing the pace; a burst of 429s counts once; the learned floor; without 429s, the
   interval returns to the minimum.
 - **SIGPub** ([`tests/test_sigpub.py`](tests/test_sigpub.py)): real pages of the AMUPE
@@ -247,6 +269,12 @@ own test in [`tests/test_queue.py`](tests/test_queue.py).
   code; another day; another entity; summary missing; empty message with other wording and
   loose on a page with results; article body and footer missing; edition, day and code
   that do not match; unknown edition labels.
+- **SIGPub, the whole chain** ([`tests/test_sigpub_end_to_end.py`](tests/test_sigpub_end_to_end.py)):
+  the fleet collects one day offline from the recorded search pages: 193 entities, 30
+  articles and the edition. The article pages and the PDF are derived from what was
+  recorded, as the file explains. It ends `ok` with one request per page. A code only in the
+  PDF, or missing from it, is `suspect`. A card missing on page 2, a 404 on page 2, an entity
+  that is down and an empty message with other wording never end `ok`.
 - **End to end** ([`tests/test_end_to_end.py`](tests/test_end_to_end.py)): three workers
   against the target site.
   - Without faults and with transient faults: `ok`, and each item is compared field by
@@ -260,6 +288,10 @@ own test in [`tests/test_queue.py`](tests/test_queue.py).
   - A site that answers 429 without `Retry-After` and bans whoever goes over the limit,
     with all workers on the same IP: `ok` with `max_attempts` 2, and the 429s below half
     of the good responses.
+  - Reading that takes longer than the claim timeout: `ok`, and the page is read once.
+  - A bug in our code and a task that kills every worker: dead tasks, with their reasons.
+  - Changed layout, then fixed: `requeue-dead` turns `incomplete` into `ok`.
+  - Purging deletes every key of an old run and spares recent and unfinished ones.
 
 ## Next steps
 
@@ -273,18 +305,12 @@ own test in [`tests/test_queue.py`](tests/test_queue.py).
 
 ## Known limitations
 
-- The `fleet:clock` lock, which moves scheduled tasks back to the stream, is deleted
-  without checking its owner. If a worker takes more than 5 s to move a batch, two workers
-  can move the same task, which creates a copy. Copies do not spoil the verdict, because
-  results are stored by id, but they cost one extra request.
-- An exception in our own code, as opposed to a failure of the site, leaves the task
-  claimed, and it comes back through `XAUTOCLAIM`. If the error always repeats, the task
-  keeps coming back until someone fixes it. There is no delivery limit yet.
-- The Prometheus and Grafana images in compose are not pinned to a version.
-- A task's claim is not renewed while it runs. Reading the PDF of a 467-page edition took
-  42 s, more than the default 30 s timeout: in that case another worker takes the same task
-  and downloads the PDF again. In the real run the timeout was 3 min
-  (`FLEET_CLAIM_TIMEOUT_MS=180000`).
+- If Redis goes away while a worker is claiming a task, the worker process exits with the
+  error, and compose does not restart it. If Redis comes back with its data, the task it held
+  comes back after the claim timeout.
+- Reading the PDF of the 467-page edition takes about 42 s. The claim is renewed meanwhile
+  (checked on 21/12/2026 with a 6 s timeout: read once, 562 codes), but the edition is only
+  checked after that.
 - SIGPub: an edition is only reached through one of its articles. An edition of the day
   none of whose articles shows up in the search is never downloaded nor checked.
 - SIGPub: the accepted edition labels are the ones seen on 20/12/2026 (`4246` and

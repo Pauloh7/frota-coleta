@@ -9,7 +9,13 @@ Outcomes of a task:
   attempt, up to `max_deferrals`;
 - dead: a failure that trying again does not fix (unknown layout, a page that contradicts
   itself, a 404 for something the listing showed), or attempts used up. It is recorded with
-  its reason and prevents an `ok` verdict.
+  its reason and prevents an `ok` verdict. `fleet requeue-dead` puts it back;
+- lost: this worker stopped renewing the claim (it froze, or Redis was out of reach) and
+  another one took the task. The new owner decides the outcome.
+
+An exception in our own code counts as an attempt, so a bug ends up as a dead task with the
+exception as its reason. A task that takes the worker process down with it never gets that
+far: it dies after `max_deliveries`.
 """
 
 from __future__ import annotations
@@ -20,8 +26,11 @@ import os
 import random
 import socket
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from . import metrics, state
 from .config import Config
@@ -126,20 +135,65 @@ class Worker:
         for new in result.new_tasks:
             await self.queue.publish(new)
 
+    @asynccontextmanager
+    async def _renewing(self, claim: Claim) -> AsyncIterator[None]:
+        """Keeps the claim alive while the task runs, however long it takes."""
+
+        async def beat() -> None:
+            while True:
+                await asyncio.sleep(self.queue.claim_timeout_ms / 3000)
+                try:
+                    if not await self.queue.renew(claim):
+                        return
+                except RedisError as e:
+                    log.warning("could not renew the claim of %s: %s", claim.task.url, e)
+
+        beating = asyncio.create_task(beat())
+        try:
+            yield
+        finally:
+            beating.cancel()
+            with suppress(asyncio.CancelledError):
+                await beating
+
     async def process(self, claim: Claim) -> str:
+        async with self._renewing(claim):
+            outcome = await self._process(claim)
+        metrics.TASKS.labels(claim.task.kind, outcome).inc()
+        return outcome
+
+    async def _kill(self, claim: Claim, reason: str) -> str:
+        await self.queue.kill(claim, reason)
+        log.warning("dead task: %s %s — %s", claim.task.kind, claim.task.url, reason)
+        return "dead"
+
+    async def _process(self, claim: Claim) -> str:
         t = claim.task
+        if claim.deliveries > self.config.max_deliveries:
+            n = claim.deliveries - 1
+            return await self._kill(claim, f"Undeliverable (after {n} deliveries): no worker survived it")
+        f: Failure | None = None
         try:
             await self._execute(t)
-        except Failure as f:
+        except Failure as e:
+            f = e
+        except RedisError:
+            raise  # not the task's fault: it stays claimed and comes back after the timeout
+        except Exception as e:
+            log.exception("unexpected error at %s", t.url)
+            f = Failure("UnexpectedError", f"{type(e).__name__}: {e}", transient=True)
+
+        if not await self.queue.renew(claim):
+            log.warning("lost the claim of %s to another worker", t.url)
+            return "lost"
+        if f:
             if f.deferral and t.deferrals + 1 < self.config.max_deferrals:
                 # Comes back after the domain's pause, spread out so they do not all return at once.
                 wait = f.min_wait_s * (1 + random.random())
                 await self.queue.reschedule(claim, str(f), wait, deferral=True)
-                metrics.TASKS.labels(t.kind, "deferred").inc()
                 return "deferred"
             if f.transient and not f.deferral and t.attempts + 1 < self.config.max_attempts:
                 await self.queue.reschedule(claim, str(f), max(f.min_wait_s, self._backoff(t.attempts)))
-                metrics.TASKS.labels(t.kind, "retried").inc()
                 return "retried"
             if not f.transient:
                 reason = str(f)
@@ -147,12 +201,8 @@ class Worker:
                 reason = f"{f.cls} (after {t.deferrals + 1} deferrals): {f.detail}"
             else:
                 reason = f"{f.cls} (after {t.attempts + 1} attempts): {f.detail}"
-            await self.queue.kill(claim, reason)
-            metrics.TASKS.labels(t.kind, "dead").inc()
-            log.warning("dead task: %s %s — %s", t.kind, t.url, reason)
-            return "dead"
+            return await self._kill(claim, reason)
         await self.queue.done(claim)
-        metrics.TASKS.labels(t.kind, "done").inc()
         return "done"
 
     async def loop(self, consumer: str, until_empty: bool, stop: asyncio.Event) -> None:
@@ -167,10 +217,10 @@ class Worker:
                 continue
             try:
                 await self.process(claim)
-            except Exception:
-                # A bug in our own code: the task stays claimed and another worker recovers it
-                # after the claim timeout. It neither turns into a success nor disappears.
-                log.exception("unexpected error at %s", claim.task.url)
+            except RedisError:
+                # The outcome could not be recorded: the task stays claimed and a worker recovers
+                # it after the claim timeout. It neither turns into a success nor disappears.
+                log.exception("Redis error at %s", claim.task.url)
 
 
 async def run(
