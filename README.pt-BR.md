@@ -31,12 +31,21 @@ cada dia, inclusive dos ruins, vai para o
 [branch `data`](https://github.com/Pauloh7/scraping-fleet/tree/data).
 
 O [portal de fornecedores da Carolina do Norte](docs/pt-BR/ncevp.md), nos Estados Unidos, só mostra a
-listagem a um navegador. A frota abre um para isso e para mais nada: 21 páginas por clique, depois 209
-licitações por HTTP puro.
+listagem a um navegador. A frota abre um para isso e para mais nada: a listagem por clique, depois cada
+licitação e os anexos dela por HTTP puro.
 
 | Abertas em | Anunciado pelo site | Lido | Linhas na planilha dele | Veredito |
 |---|---:|---:|---:|---|
 | 21/12/2026 | 209 | 209 | 209 | [`ok`](examples/verdict_ncevp_2026-12-21.json) |
+| 21/12/2026, mais tarde, com 380 anexos | 210 | 210 | 210 | [`ok`](examples/verdict_ncevp_attachments_2026-12-21.json) |
+
+A [API REST da Crossref](docs/pt-BR/crossref.md) é JSON, percorrida por cursor, uma cadeia por dia.
+Lá cada tipo de obra é um grupo, e a contagem que a API dá por tipo tem de ser igual ao que a
+caminhada trouxe.
+
+| Obras da SciELO Brasil indexadas em | Anunciado pela API | Lido | Grupos (dia, tipo) | Veredito |
+|---|---:|---:|---:|---|
+| 17 a 19/12/2026 | 5.060 | 5.060 | 7 | [`ok`](examples/verdict_crossref_2026-12-21.json) |
 
 ## O que tem nele
 
@@ -46,16 +55,19 @@ licitações por HTTP puro.
   encontrou e fica abaixo dele enquanto a execução dura.
 - **Nova tentativa só para o que é passageiro**: um erro de rede volta mais tarde; um layout
   desconhecido para na hora, para alguém olhar.
-- **Navegador só quando precisa** (Playwright): cada fonte diz que páginas pedem um. Ele espera a mesma
-  vez que todo o resto e diz que é um navegador sem janela.
-- **Proxies**, se você tiver: o que falha fica de lado por um tempo, e nada sai sem um deles. Eles não
-  fazem a frota pedir mais.
+- **Navegador só quando precisa** (Playwright): cada fonte diz que páginas pedem um. Essas vão para uma
+  faixa própria, atendida por uma imagem com Chromium (1,12 GB), e o resto roda numa sem ele (286 MB).
+  Ele espera a mesma vez que todo o resto e diz que é um navegador sem janela.
+- **Proxies**, se você tiver: o que falha fica de lado por um tempo, um site fora do ar não conta contra
+  ele, e nada sai sem um deles. Eles não fazem a frota pedir mais.
 - **Um veredito**: anunciado = listado = lido = conferência independente. Qualquer outra coisa é
   `incomplete`, `suspect` ou `error`, com o motivo.
-- **Escala automática no Kubernetes** (KEDA): de zero a 8 workers, pelo trabalho que falta.
+- **Escala automática no Kubernetes** (KEDA): de zero a 8 workers pelo trabalho que falta, e de zero
+  a 2 com navegador pelas listagens que faltam.
 - **Histórico em MySQL**: todas as versões de cada item, e só os dias que faltam são coletados.
-- **Métricas** no Prometheus e no Grafana, e 239 testes, parte deles com Redis, MySQL e Chromium de
-  verdade no [CI](.github/workflows/ci.yml).
+- **Métricas e alertas** no Prometheus e no Grafana, cada regra de alerta com teste; **um trace por
+  tarefa** (OpenTelemetry, no Jaeger); 317 testes, parte deles com Redis, MySQL e Chromium de verdade,
+  e mypy, no [CI](.github/workflows/ci.yml).
 
 ![Grafana durante uma execução: cerca de 40 pedidos por segundo, a fila subindo a 4.000 tarefas e caindo a zero, e as páginas que vieram bloqueadas ou incompletas.](docs/img/grafana.png)
 
@@ -91,8 +103,9 @@ O banco, as falhas e o Kubernetes estão em [Rodar](docs/pt-BR/running.md).
 |---|---|
 | [Como funciona](docs/pt-BR/how-it-works.md) | fila, novas tentativas, desligamento, ritmo, leitura, cada veredito e o site de teste, em que as falhas são ligadas de propósito |
 | [O Diário Oficial](docs/pt-BR/sigpub.md) | o que é conferido, como o site limita os pedidos e a coleta diária |
-| [Uma listagem que precisa de navegador](docs/pt-BR/ncevp.md) | o portal da Carolina do Norte, o que o navegador pode fazer e os proxies |
-| [Rodar](docs/pt-BR/running.md) | compose, banco de dados, Kubernetes com KEDA |
+| [Uma listagem que precisa de navegador](docs/pt-BR/ncevp.md) | o portal da Carolina do Norte, o que o navegador pode fazer, os anexos e os proxies |
+| [Uma API JSON, percorrida por cursor](docs/pt-BR/crossref.md) | Crossref: uma cadeia por dia, a faceta como contagem, as regras da API |
+| [Rodar](docs/pt-BR/running.md) | as duas imagens, compose, alertas e traces, banco de dados, Kubernetes com KEDA |
 | [Medições](docs/pt-BR/measurements.md) | os números de cada execução e como foram tirados |
 | [Testes](docs/pt-BR/tests.md) | o que cada arquivo prova |
 | [Limitações conhecidas](docs/pt-BR/limitations.md) | o que ele não faz |
@@ -102,9 +115,13 @@ O código, os nomes e as mensagens estão em inglês. Os textos que o leitor pro
 
 ## Próximas etapas
 
-1. **OpenTelemetry:** um trace por tarefa, da reserva à conclusão.
-2. **Outras associações do SIGPub:** a mesma fonte aceita outros estados (`--association`), mas os
+1. **Outras associações do SIGPub:** a mesma fonte aceita outros estados (`--association`), mas os
    rótulos de edição e as mensagens só foram conferidos na AMUPE.
+2. **Um Alertmanager**, para os alertas chegarem a alguém em vez de esperar no Prometheus.
+
+O [fingerprint-lab](https://github.com/Pauloh7/fingerprint-lab), projeto irmão, mede o que os
+clientes de raspagem revelam (impressões de TLS, HTTP/2 e JavaScript), entre eles o curl_cffi e o
+Playwright, os dois que esta frota usa.
 
 ## Licença
 

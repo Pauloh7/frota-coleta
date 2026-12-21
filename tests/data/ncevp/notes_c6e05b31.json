@@ -1,0 +1,670 @@
+[
+ {
+  "MoreRecords": false,
+  "ItemCount": 18,
+  "PageCount": 2,
+  "PageNumber": 1,
+  "PageSize": 15,
+  "NextPagePagingCookie": null,
+  "Records": [
+   {
+    "AttachmentUrl": "/_entity/annotation/69954c3d-8bd1-f111-a05c-001dd80db495/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "RFP 800000 GenAI LLM  Final Posted 10262026.pdf",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "910.65 KB",
+    "CreatedOn": "/Date(1793053140000)/",
+    "CreatedOnDisplay": "2026-10-26T22:19:00Z",
+    "HasAttachment": true,
+    "Subject": "RFP 800000 GenAI LLM  Final Posted 10262026.pdf",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "69954c3d-8bd1-f111-a05c-001dd80db495",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/a9954c3d-8bd1-f111-a05c-001dd80db495/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Attachment C Description of Offer.docx",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "16.13 KB",
+    "CreatedOn": "/Date(1793053142000)/",
+    "CreatedOnDisplay": "2026-10-26T22:19:02Z",
+    "HasAttachment": true,
+    "Subject": "Attachment C Description of Offer.docx",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "a9954c3d-8bd1-f111-a05c-001dd80db495",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/c9954c3d-8bd1-f111-a05c-001dd80db495/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Attachment D Cost Form 101326.xlsx",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "26.38 KB",
+    "CreatedOn": "/Date(1793053143000)/",
+    "CreatedOnDisplay": "2026-10-26T22:19:03Z",
+    "HasAttachment": true,
+    "Subject": "Attachment D Cost Form 101326.xlsx",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "c9954c3d-8bd1-f111-a05c-001dd80db495",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/fa954c3d-8bd1-f111-a05c-001dd80db495/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Attachment E Vendor Certification Form.docx",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "16.83 KB",
+    "CreatedOn": "/Date(1793053144000)/",
+    "CreatedOnDisplay": "2026-10-26T22:19:04Z",
+    "HasAttachment": true,
+    "Subject": "Attachment E Vendor Certification Form.docx",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "fa954c3d-8bd1-f111-a05c-001dd80db495",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/1b964c3d-8bd1-f111-a05c-001dd80db495/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Attachment F  Location of Workers Utilized by Vendor - Disclosure Statement.docx",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "16.76 KB",
+    "CreatedOn": "/Date(1793053145000)/",
+    "CreatedOnDisplay": "2026-10-26T22:19:05Z",
+    "HasAttachment": true,
+    "Subject": "Attachment F  Location of Workers Utilized by Vendor - Disclosure Statement.docx",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "1b964c3d-8bd1-f111-a05c-001dd80db495",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/54964c3d-8bd1-f111-a05c-001dd80db495/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Attachment G  References.docx",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "16.59 KB",
+    "CreatedOn": "/Date(1793053147000)/",
+    "CreatedOnDisplay": "2026-10-26T22:19:07Z",
+    "HasAttachment": true,
+    "Subject": "Attachment G  References.docx",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "54964c3d-8bd1-f111-a05c-001dd80db495",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/7c964c3d-8bd1-f111-a05c-001dd80db495/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "RFP DIT-800000-000 Attachment H Financial Review Form 10262026.xlsx",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "22.01 KB",
+    "CreatedOn": "/Date(1793053148000)/",
+    "CreatedOnDisplay": "2026-10-26T22:19:08Z",
+    "HasAttachment": true,
+    "Subject": "RFP DIT-800000-000 Attachment H Financial Review Form 10262026.xlsx",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "7c964c3d-8bd1-f111-a05c-001dd80db495",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/9c2e86c2-44d2-f111-a05a-001dd80072e8/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Attachment I  Submittal Checklist Rev 1.docx",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "20.86 KB",
+    "CreatedOn": "/Date(1793132821000)/",
+    "CreatedOnDisplay": "2026-10-27T20:27:01Z",
+    "HasAttachment": true,
+    "Subject": "Addendum 1 - File Attachment",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "9c2e86c2-44d2-f111-a05a-001dd80072e8",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/21c01191-22dd-f111-84ea-001dd803db57/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Addendum 1 RFP 800000 000 Questions Due.pdf",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "179.16 KB",
+    "CreatedOn": "/Date(1794327606000)/",
+    "CreatedOnDisplay": "2026-11-10T16:20:06Z",
+    "HasAttachment": true,
+    "Subject": "Addendum 2 - File Attachment",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "21c01191-22dd-f111-84ea-001dd803db57",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/84bc88f8-7ddf-f111-84ea-001dd80bcb64/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Addendum 2 RFP 800000 000 Questions Due Ext 2.pdf",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "179.26 KB",
+    "CreatedOn": "/Date(1794586764000)/",
+    "CreatedOnDisplay": "2026-11-13T16:19:24Z",
+    "HasAttachment": true,
+    "Subject": "Addendum 3 - File Attachment",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "84bc88f8-7ddf-f111-84ea-001dd80bcb64",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/4604879d-6be4-f111-84e8-001dd80072e8/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Addendum 3 RFP 800000 000 Ext Q&A - Bid Opening.pdf",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "175.36 KB",
+    "CreatedOn": "/Date(1795128636000)/",
+    "CreatedOnDisplay": "2026-11-19T22:50:36Z",
+    "HasAttachment": true,
+    "Subject": "Addendum 4 - File Attachment",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "4604879d-6be4-f111-84e8-001dd80072e8",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/fb48ae2e-70e4-f111-84e8-001dd80072e8/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Revised - Addendum 3 RFP 800000 000 Ext Q&A - Bid Opening.pdf",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "174.79 KB",
+    "CreatedOn": "/Date(1795130592000)/",
+    "CreatedOnDisplay": "2026-11-19T23:23:12Z",
+    "HasAttachment": true,
+    "Subject": "Addendum 5 - File Attachment",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "fb48ae2e-70e4-f111-84e8-001dd80072e8",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/d082c39d-81f2-f111-84e9-001dd80072e8/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Addendum 4 - Extends Q&A Response Deadline.pdf",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "190.14 KB",
+    "CreatedOn": "/Date(1796677400000)/",
+    "CreatedOnDisplay": "2026-12-07T21:03:20Z",
+    "HasAttachment": true,
+    "Subject": "Addendum 7 - File Attachment",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "d082c39d-81f2-f111-84e9-001dd80072e8",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/8b0db043-06f8-f111-a2ce-001dd80072e8/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Attachment F - Revised 121426.docx",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "18.98 KB",
+    "CreatedOn": "/Date(1797284130000)/",
+    "CreatedOnDisplay": "2026-12-14T21:35:30Z",
+    "HasAttachment": true,
+    "Subject": "Addendum 9 - File Attachment",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "8b0db043-06f8-f111-a2ce-001dd80072e8",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/9e0db043-06f8-f111-a2ce-001dd80072e8/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Attachment G  Revised References 121426.docx",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "16.98 KB",
+    "CreatedOn": "/Date(1797284131000)/",
+    "CreatedOnDisplay": "2026-12-14T21:35:31Z",
+    "HasAttachment": true,
+    "Subject": "Addendum 9 - File Attachment",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "9e0db043-06f8-f111-a2ce-001dd80072e8",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "MoreRecords": false,
+  "ItemCount": 18,
+  "PageCount": 2,
+  "PageNumber": 2,
+  "PageSize": 15,
+  "NextPagePagingCookie": null,
+  "Records": [
+   {
+    "AttachmentUrl": "/_entity/annotation/b80db043-06f8-f111-a2ce-001dd80072e8/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Attachment I  Revised Submittal Checklist 121426.pdf",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "131.54 KB",
+    "CreatedOn": "/Date(1797284131000)/",
+    "CreatedOnDisplay": "2026-12-14T21:35:31Z",
+    "HasAttachment": true,
+    "Subject": "Addendum 9 - File Attachment",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "b80db043-06f8-f111-a2ce-001dd80072e8",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/f6eca849-06f8-f111-a2ce-001dd80072e8/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "Addendum 5 Q&A 121426.pdf",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "518.74 KB",
+    "CreatedOn": "/Date(1797284132000)/",
+    "CreatedOnDisplay": "2026-12-14T21:35:32Z",
+    "HasAttachment": true,
+    "Subject": "Addendum 9 - File Attachment",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "f6eca849-06f8-f111-a2ce-001dd80072e8",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   },
+   {
+    "AttachmentUrl": "/_entity/annotation/87ef0885-08f8-f111-a2ce-001dd80072e8/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    "AttachmentContentType": "application/octet-stream",
+    "AttachmentFileName": "D-REV Cost.xlsx",
+    "AttachmentIsImage": false,
+    "AttachmentSizeDisplay": "29.79 KB",
+    "CreatedOn": "/Date(1797285100000)/",
+    "CreatedOnDisplay": "2026-12-14T21:51:40Z",
+    "HasAttachment": true,
+    "Subject": "Addendum 10 - File Attachment",
+    "Text": "",
+    "UnformattedText": "",
+    "PostedByName": "removed",
+    "IsPrivate": false,
+    "Id": "87ef0885-08f8-f111-a2ce-001dd80072e8",
+    "EntityName": "annotation",
+    "Attributes": [
+     {
+      "Name": "objectid",
+      "Type": "Microsoft.Xrm.Sdk.EntityReference",
+      "Value": {
+       "Id": "c6e05b31-8bd1-f111-a05c-001dd80db495",
+       "LogicalName": "evp_solicitation",
+       "Name": null,
+       "KeyAttributes": [],
+       "RowVersion": null,
+       "ExtensionData": null
+      },
+      "FormattedValue": "",
+      "DateTimeFormat": "DateAndTime",
+      "DisplayValue": "",
+      "AttributeMetadata": null,
+      "DateTimeBehavior": null
+     }
+    ]
+   }
+  ]
+ }
+]

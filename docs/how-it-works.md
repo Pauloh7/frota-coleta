@@ -4,8 +4,9 @@
 
 ```
                  ┌─────────────── Redis ───────────────┐
- seed ──▶        │ fleet:tasks (stream, group fleet)   │ ◀── XREADGROUP / XAUTOCLAIM
-                 │ fleet:scheduled (zset: next try)    │
+ seed ──▶        │ fleet:tasks, fleet:tasks:browser    │ ◀── XREADGROUP / XAUTOCLAIM
+                 │   (streams, group fleet: two lanes) │
+                 │ fleet:scheduled[:browser] (retries) │
                  │ fleet:pace:{domain} (SET NX PX)     │
                  │ fleet:run:{id}:*  (state)           │
                  └─────────────────────────────────────┘
@@ -23,6 +24,11 @@
   through `XAUTOCLAIM` after the claim timeout. What must happen in one step (moving a due
   retry back to the stream, renewing only a claim still held, requeueing, purging) is a
   Lua script.
+- **Lanes**: a task that needs a browser goes to `fleet:tasks:browser`, any other to `fleet:tasks`,
+  and its retries stay in its lane. A worker serves the lanes in `FLEET_LANES`. The light image
+  (286 MB, no Playwright) serves `http`; the browser image (1.12 GB, with Chromium) serves `browser`
+  (both built on 21/12/2026). So each group scales by its own work, and a pod of 1 GB of memory is
+  only up while there are listings to walk.
 - **Retries** ([`fleet/worker.py`](../fleet/worker.py)): network errors, 5xx, incomplete
   pages and block pages come back with exponential backoff and jitter, up to
   `FLEET_MAX_ATTEMPTS`. An unknown layout, a page that contradicts itself and a 404 for
@@ -46,7 +52,8 @@
   `FLEET_PAUSE_429_S` (30 s by default) and doubles on each 429 in a row. The reason is in
   [the limit of the real site](sigpub.md#the-site-limits-by-volume-and-answers-429-without-a-delay).
 - **Sources** ([`fleet/sources/`](../fleet/sources/)): each source says how to seed a run and
-  how to read each kind of task, and which kinds need [a browser](ncevp.md). Reading returns the new tasks, the totals the page
+  how to read each kind of task, which kinds need [a browser](ncevp.md), and which take a few requests
+  that share cookies (`session_kinds`). Reading returns the new tasks, the totals the page
   announced per group, the ids listed, the items and, when there is one, an independent
   check.
 - **Target site reader** ([`fleet/sources/notices.py`](../fleet/sources/notices.py)):
@@ -55,6 +62,17 @@
   - A missing structure is `UnknownStructure`, never "zero notices".
   - The block page and the "no notices" message are only recognized by the element and the whole text, and only when the result structure is not on the page.
   - An empty field, an impossible date and an amount out of format are errors.
+- **Traces** ([`fleet/tracing.py`](../fleet/tracing.py)): with `OTEL_EXPORTER_OTLP_ENDPOINT` set,
+  each task is a trace, with a span for each wait for the turn, the request (or the browser or HTTP
+  session), the reading and the recording. Its outcome and failure are attributes, and a dead task is
+  an error. A detail is linked to the listing that published it, so a run is not one trace of
+  thousands of spans. Compose sends them to Jaeger (<http://localhost:16686>). Without the variable
+  nothing is recorded.
+- **Alerts** ([`infra/alerts.yml`](../infra/alerts.yml)): Prometheus raises one when tasks die, when
+  a layout is no longer read, when more than one answer in ten is a 429 for 10 minutes, when work
+  waits and nothing finishes for 15 minutes, and when a proxy fails more than half the time. Each
+  rule has its test ([`infra/alerts_test.yml`](../infra/alerts_test.yml), `promtool test rules`, in
+  CI). There is no Alertmanager: they show at <http://localhost:9090/alerts>.
 - **Verdict** ([`fleet/state.py`](../fleet/state.py)):
 
 | Status | When |

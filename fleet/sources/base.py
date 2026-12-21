@@ -18,10 +18,11 @@ How the proof of completeness is built from the results:
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
-from ..fetcher import Response
+from ..fetcher import Response, StickySession
 from ..tasks import Task
 
 if TYPE_CHECKING:
@@ -82,6 +83,14 @@ class Source(Protocol):
     def seed(self, run: str, **params: str) -> list[Task]: ...
 
     def read(self, task: Task, response: Response) -> ReadResult: ...
+
+
+class SessionSource(Source, Protocol):
+    # Kinds of task that take a few requests sharing cookies, over plain HTTP: `exchange` makes them,
+    # calling `turn()` before each one, and returns the response `read` gets.
+    session_kinds: frozenset[str]
+
+    async def exchange(self, task: Task, http: StickySession, turn: Callable[[], Awaitable[None]]) -> Response: ...
 
 
 class BrowserSource(Source, Protocol):

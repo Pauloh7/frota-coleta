@@ -182,7 +182,7 @@ class NoticesSource:
 
     name = "notices"
     min_interval_ms = 0  # it is ours
-    browser_kinds = frozenset()
+    browser_kinds: frozenset[str] = frozenset()
 
     def seed(self, run: str, **params: str) -> list[Task]:
         return [Task(run=run, source=self.name, kind="listing", url=params["url"])]

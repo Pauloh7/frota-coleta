@@ -1,0 +1,50 @@
+# What someone must look at, from the metrics of the workers (fleet/metrics.py). Prometheus shows
+# them at /alerts; to be told, add an Alertmanager. Tested with `promtool test rules` (alerts_test.yml).
+groups:
+  - name: fleet
+    rules:
+      # A dead task is a run that will not end `ok` until someone requeues it.
+      - alert: FleetTasksDied
+        expr: sum by (kind) (increase(fleet_tasks_total{outcome="dead"}[10m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value | humanize }} {{ $labels.kind }} tasks died in 10 minutes"
+          description: "`fleet verify <run>` gives the reasons; `fleet requeue-dead <run>` after the fix."
+
+      # The reader did not recognize the page: the site changed its layout, and every page of that
+      # kind will die the same way.
+      - alert: FleetLayoutChanged
+        expr: sum by (kind) (increase(fleet_read_errors_total{error_class="UnknownStructure"}[15m])) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.kind }} pages no longer read: UnknownStructure"
+
+      # Some 429s are the pace learning the limit. More than one in ten answers, for 10 minutes, is a
+      # site that keeps refusing.
+      - alert: FleetRateLimited
+        expr: |
+          sum by (domain) (rate(fleet_requests_total{result="429"}[10m]))
+            / sum by (domain) (rate(fleet_requests_total[10m])) > 0.1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.domain }} refuses {{ $value | humanizePercentage }} of the requests with 429"
+
+      # Work waiting and none finishing: the workers are stuck, or every task is waiting for a pause.
+      - alert: FleetNoProgress
+        expr: |
+          max(fleet_queue_pending) > 0
+            and sum(rate(fleet_tasks_total{outcome=~"done|dead"}[10m])) == 0
+        for: 15m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value }} tasks pending and none finished in 25 minutes"
+
+      - alert: FleetProxiesFailing
+        expr: |
+          sum by (proxy) (rate(fleet_proxy_requests_total{result="failed"}[10m]))
+            / sum by (proxy) (rate(fleet_proxy_requests_total[10m])) > 0.5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "proxy {{ $labels.proxy }} fails {{ $value | humanizePercentage }} of the time"

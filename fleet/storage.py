@@ -239,3 +239,36 @@ def days_back(until: date, since: date) -> Iterator[date]:
     """Every day of the range, the most recent first."""
     for n in range((until - since).days + 1):
         yield until - timedelta(days=n)
+
+
+@dataclass
+class Changes:
+    """What differs between the last two runs of a source that both ended `ok`."""
+
+    before: str | None
+    after: str | None
+    opened: list[dict[str, Any]]  # in the last run only
+    gone: list[dict[str, Any]]  # in the one before only
+    changed: list[tuple[dict[str, Any], list[str]]]  # in both, different: the item now and the fields that changed
+
+
+def changes(engine: Engine, source: str) -> Changes:
+    """Only between runs proven complete: a solicitation missing from a run that may have missed
+    some proves nothing, so a run that is not `ok` is never one of the two."""
+    with Session(engine) as session:
+        query = select(Run.id).where(Run.source == source, Run.status == "ok").order_by(Run.created_at.desc(), Run.id)
+        runs = list(session.scalars(query.limit(2)))
+    if len(runs) < 2:
+        return Changes(None, runs[0] if runs else None, [], [], [])
+    after, before = ({i["id"]: i for i in run_items(engine, r)} for r in runs)
+    return Changes(
+        before=runs[1],
+        after=runs[0],
+        opened=[after[k] for k in sorted(after.keys() - before.keys())],
+        gone=[before[k] for k in sorted(before.keys() - after.keys())],
+        changed=[
+            (after[k], sorted(f for f in after[k].keys() | before[k].keys() if after[k].get(f) != before[k].get(f)))
+            for k in sorted(after.keys() & before.keys())
+            if after[k] != before[k]
+        ],
+    )

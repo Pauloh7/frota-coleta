@@ -8,7 +8,9 @@ the same session, with the descriptions removed.
 
 from __future__ import annotations
 
+import copy
 import io
+import json
 import re
 import zipfile
 from pathlib import Path
@@ -18,7 +20,17 @@ import pytest
 from fleet.fetcher import Response
 from fleet.sources import SOURCES
 from fleet.sources.base import IncompletePage, Inconsistent, ReadError, UnknownStructure
-from fleet.sources.ncevp import export_ids, page_numbers, read_detail, read_export, read_listing, read_page
+from fleet.sources.ncevp import (
+    export_ids,
+    notes_control,
+    page_numbers,
+    read_detail,
+    read_export,
+    read_listing,
+    read_notes,
+    read_page,
+    read_token,
+)
 from fleet.tasks import Task
 
 DATA = Path(__file__).parent / "data" / "ncevp"
@@ -216,6 +228,7 @@ def test_no_mutation_of_the_export_is_read(content):
 
 CARD = read_page(P1, URL)[1][0]
 DETAIL = load("detail_81c7843b.html")
+NOTES = json.loads(load("notes_81c7843b.json"))
 
 
 def test_recorded_detail():
@@ -282,3 +295,135 @@ def test_only_the_open_ones_can_be_seeded():
         SOURCES["ncevp"].seed("r1", status="closed")
     with pytest.raises(UnknownStructure):
         SOURCES["ncevp"].read(Task(run="r1", source="ncevp", kind="other", url=URL), Response(URL, 200))
+
+
+# Attachments: the recorded answer of /_services/entity-notes for 81c7843b, 21/12/2026
+
+SOLICITATION = "81c7843b-76fd-f111-a2d0-001dd80db495"
+
+
+def notes_page(records, count=None, pages=1, number=1) -> str:
+    """As the portal sends it: MoreRecords false on every page, PageCount says how many."""
+    count = len(records) if count is None else count
+    return json.dumps(
+        {"MoreRecords": False, "Records": records, "ItemCount": count, "PageCount": pages, "PageNumber": number}
+    )
+
+
+def test_the_recorded_attachment_is_read():
+    (note,) = read_notes([json.dumps(NOTES)], SOLICITATION)
+    assert note == {
+        "id": "c13a8241-76fd-f111-a2d0-001dd80db495",
+        "subject": "Solicitation File Attachment",
+        "posted_at": "2026-12-21T19:39:42Z",
+        "file": "POSTED Ad 298-FY27-CREF-BID-TWA-StageAirHandler.pdf",
+        "size": "93.70 KB",
+        "content_type": "application/pdf",
+        "url": "/_entity/annotation/c13a8241-76fd-f111-a2d0-001dd80db495/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+    }
+    assert "removed" not in json.dumps(note)  # who posted it is not kept
+
+
+def test_the_page_says_where_its_attachments_are():
+    url, body = notes_control(DETAIL, SOLICITATION)
+    assert url == "/_services/entity-notes/863ea987-6d3e-ed11-9daf-001dd805ec0b"
+    assert body["regarding"]["Id"] == SOLICITATION and body["pageSize"] == 15 and body["page"] == 1
+    with pytest.raises(Inconsistent):
+        notes_control(DETAIL, "00000001-76fd-f111-a2d0-001dd80db495")
+    with pytest.raises(UnknownStructure):
+        notes_control(DETAIL.replace("entity-notes", "entity-other"), SOLICITATION)
+    assert read_token('<input name="__RequestVerificationToken" type="hidden" value="abc" />') == "abc"
+    with pytest.raises(UnknownStructure):
+        read_token("<html>Sign in</html>")
+
+
+def many(n: int) -> list[dict]:
+    out = []
+    for i in range(n):
+        r = copy.deepcopy(NOTES["Records"][0])
+        r["Id"] = f"{i:08x}-76fd-f111-a2d0-001dd80db495"
+        out.append(r)
+    return out
+
+
+@pytest.mark.parametrize("lost", [0, 8, 16])  # the first, one in the middle, the last of 17
+def test_an_attachment_missing_from_the_pages_is_an_error(lost):
+    records = many(17)
+    del records[lost]
+    pages = [notes_page(records[:15], 17, 2, 1), notes_page(records[15:], 17, 2, 2)]
+    with pytest.raises(IncompletePage):
+        read_notes(pages, SOLICITATION)
+
+
+def test_attachments_on_two_pages_are_all_read():
+    records = many(17)
+    pages = [notes_page(records[:15], 17, 2, 1), notes_page(records[15:], 17, 2, 2)]
+    assert len(read_notes(pages, SOLICITATION)) == 17
+    with pytest.raises(IncompletePage):  # the portal said two pages, and only one was asked for
+        read_notes(pages[:1], SOLICITATION)
+    with pytest.raises(Inconsistent):  # the same one twice
+        read_notes([notes_page(records[:15], 16, 2, 1), notes_page(records[14:15], 16, 2, 2)], SOLICITATION)
+    with pytest.raises(Inconsistent):  # pages that disagree on the count
+        read_notes([notes_page(records[:15], 17, 2, 1), notes_page(records[15:], 18, 2, 2)], SOLICITATION)
+
+
+def test_the_recorded_two_pages_are_read_in_full():
+    # 18 attachments of c6e05b31, recorded on 21/12/2026: MoreRecords is false on both pages.
+    recorded = json.loads(load("notes_c6e05b31.json"))
+    assert [p["MoreRecords"] for p in recorded] == [False, False] and recorded[0]["PageCount"] == 2
+    pages = [json.dumps(p) for p in recorded]
+    notes = read_notes(pages, "c6e05b31-8bd1-f111-a05c-001dd80db495")
+    assert len(notes) == 18 == len({n["id"] for n in notes})
+    with pytest.raises(IncompletePage):  # what the first version read: page 1 only
+        read_notes(pages[:1], "c6e05b31-8bd1-f111-a05c-001dd80db495")
+
+
+def test_no_attachments_is_an_answer_only_with_the_count():
+    assert read_notes([notes_page([])], SOLICITATION) == []
+    with pytest.raises(IncompletePage):
+        read_notes([notes_page([], count=1)], SOLICITATION)
+    with pytest.raises(UnknownStructure):
+        read_notes([], SOLICITATION)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda r: r.pop("Attributes"),
+        lambda r: r["Attributes"].clear(),
+        lambda r: r.update(Id=""),
+        lambda r: r.update(CreatedOnDisplay=""),
+        lambda r: r.update(HasAttachment="True"),  # a string, not the bool the portal sends
+        lambda r: r.update(AttachmentFileName=""),
+        lambda r: r.update(AttachmentSizeDisplay=None),
+        lambda r: r.update(AttachmentUrl="/somewhere/else"),
+        lambda r: r.update(HasAttachment=False, Subject="", UnformattedText=""),
+    ],
+)
+def test_an_attachment_missing_a_field_is_an_error(change):
+    records = many(3)
+    change(records[1])
+    with pytest.raises(UnknownStructure):
+        read_notes([notes_page(records)], SOLICITATION)
+
+
+def test_an_attachment_of_another_solicitation_is_inconsistent():
+    records = many(2)
+    records[1]["Attributes"][0]["Value"]["Id"] = "00000001-76fd-f111-a2d0-001dd80db495"
+    with pytest.raises(Inconsistent):
+        read_notes([notes_page(records)], SOLICITATION)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["<html>error</html>", '{"Records": []}', '{"Records": {}, "ItemCount": 0, "MoreRecords": false, "PageNumber": 1}'],
+)
+def test_an_answer_that_is_not_the_list_is_an_error(text):
+    with pytest.raises(UnknownStructure):
+        read_notes([text], SOLICITATION)
+
+
+def test_a_note_without_a_file_keeps_its_text():
+    record = {**many(1)[0], "HasAttachment": False, "UnformattedText": "Addendum 1: the due date moved to 15/01/2027."}
+    (note,) = read_notes([notes_page([record])], SOLICITATION)
+    assert note["text"].startswith("Addendum 1") and "file" not in note

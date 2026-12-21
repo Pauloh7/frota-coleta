@@ -6,8 +6,11 @@ resources:
   - redis.yaml
   - target.yaml
   - worker.yaml
+  - worker-browser.yaml
   - scaledobject.yaml
 # Built and loaded into the cluster locally. For a registry: kustomize edit set image.
 images:
   - name: scraping-fleet
+    newTag: local
+  - name: scraping-fleet-browser
     newTag: local

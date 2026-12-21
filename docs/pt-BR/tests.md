@@ -2,12 +2,14 @@
 
 # Testes
 
-`pytest -n 5`: 239 testes, que levam cerca de 40 s (21/12/2026). Usam um Redis em memória, e os de
+`pytest -n 5`: 317 testes, que levam cerca de 45 s (21/12/2026). Usam um Redis em memória, e os de
 navegador precisam de `playwright install --only-shell chromium`.
 Com `TEST_REDIS_URL`, os de fila e os de ponta a ponta rodam contra um servidor de verdade,
 cujo banco é **apagado** antes de cada teste. O [CI](../../.github/workflows/ci.yml) faz os dois, e
 também sobe a frota no compose com falhas ligadas e num cluster kind com KEDA, e exige
-veredito `ok` nos dois.
+veredito `ok` nos dois. O CI também confere os tipos do pacote com mypy e testa as regras de alerta
+com `promtool test rules` ([`infra/alerts_test.yml`](../../infra/alerts_test.yml)): cada regra dispara
+quando deve e fica quieta logo antes.
 
 - **Leitura do site-alvo** ([`tests/test_notices.py`](../../tests/test_notices.py)): o HTML que
   o próprio site gera e mutações dele. Primeira, uma do meio e última linha removidas;
@@ -41,26 +43,44 @@ veredito `ok` nos dois.
   página; cada célula da primeira, de uma do meio e da última linha vazia; colunas renomeadas; página
   pulada, repetida ou não percorrida; contagem ausente, ainda atualizando ou mudando no caminho; linha
   a menos na planilha ou só nela; cada campo do detalhe ausente, mesmo os opcionais; o 200 de um
-  identificador que não existe.
+  identificador que não existe. Anexos, a partir da resposta gravada: o primeiro, um do meio e o último
+  de 17 faltando em duas páginas; menos páginas lidas que o `PageCount`; a
+  resposta gravada de 18 anexos em duas páginas, com `MoreRecords` falso nas duas; um repetido; cada campo
+  vazio ou de outro tipo; um ligado a outra licitação; contagem sem lista. Nenhum sai como anexos a
+  menos.
 - **Navegador** ([`tests/test_browser.py`](../../tests/test_browser.py)): Chromium de verdade contra um
   [dublê daquele portal](../../tests/fake_evp.py). Um 429 em qualquer etapa pausa a frota sem esperar a
   etapa estourar o prazo; num 403 não se insiste; linhas que mudam de página fazem o percurso
   recomeçar; uma linha perdida nunca termina `ok`; toda etapa espera a sua vez; os detalhes nunca abrem
-  o navegador.
+  o navegador. Cada detalhe traz os anexos com o token da sessão, o 20º em duas páginas; um anexo que
+  falta na lista, ou ligado a outra licitação, nunca termina `ok`; um token que para de valer é
+  trocado. Workers leves e de navegador pegam só a própria faixa.
 - **Proxies** ([`tests/test_proxies.py`](../../tests/test_proxies.py)), pequenos, na própria máquina: todo
   pedido passa por eles, os do navegador também; um morto é posto de lado; com todos fora, o site não
   recebe nada; mais proxies não aumentam o ritmo; as credenciais não estão em log, veredito nem chave
-  do Redis.
+  do Redis. Um site fora do ar atrás de um proxy vivo, um proxy que responde 502 ao CONNECT e um que não
+  responde o deixam em uso, por HTTP, HTTPS e no Chromium; os erros que o curl_cffi e o Chromium deram
+  em 21/12/2026 são cada um atribuídos ao lado certo.
 - **Banco de dados** ([`tests/test_storage.py`](../../tests/test_storage.py)), em SQLite aqui e em
   MySQL com `TEST_DATABASE_URL`, cujas tabelas da frota são **apagadas**: as migrações criam
   exatamente os modelos; a execução coletada volta idêntica, e gravá-la de novo não acrescenta
   nada; item alterado ganha versão nova e a execução antiga mantém a dela; contagem errada e
   falha no meio não deixam nada para trás; quatro gravações ao mesmo tempo dão certo; execução
-  incompleta não tem itens até ser corrigida; só os dias que faltam são semeados.
+  incompleta não tem itens até ser corrigida; só os dias que faltam são semeados. As mudanças entre
+  execuções só saem de duas execuções `ok`: uma `incomplete` no meio é pulada.
 - **Coleta diária** ([`tests/test_daily.py`](../../tests/test_daily.py)), sem rede: só os dias que
   faltam, um depois do outro; a falha passageira ganha outra rodada; o dia ruim fica registrado e
   uma hora se desiste dele; sem tempo, para de forma limpa e a chamada seguinte não pede nada duas
   vezes; nenhum item fica para trás com `--verdicts-only`; a página diz que dias faltam.
+- **Crossref** ([`tests/test_crossref.py`](../../tests/test_crossref.py)): [na página dela](crossref.md#testado).
+- **Traces** ([`tests/test_tracing.py`](../../tests/test_tracing.py)), guardados em memória: toda
+  tarefa de uma execução com falhas 5xx tem seu trace, com a espera, o pedido, a leitura e a gravação,
+  ou a falha que a fez voltar; cada detalhe tem vínculo com a listagem que o publicou; a tarefa morta é
+  um erro com o motivo; a sessão de navegador mostra cada vez que esperou; sem endpoint nada é montado.
+- **Faixas** ([`tests/test_queue.py`](../../tests/test_queue.py)): a tarefa de navegador vai para a
+  faixa dela e fica lá ao ser retentada, devolvida, morta ou recolocada; a tarefa de um worker de
+  navegador que morreu é pega por outro; um worker com as duas faixas alterna; faixa desconhecida é
+  recusada.
 - **Ponta a ponta** ([`tests/test_end_to_end.py`](../../tests/test_end_to_end.py)): três
   workers contra o site-alvo.
   - Sem falhas e com falhas passageiras: `ok`, e cada item é comparado campo a campo com

@@ -30,11 +30,20 @@ It now runs [every day on GitHub Actions](docs/sigpub.md#collected-every-day). T
 day, bad ones included, goes to the [`data` branch](https://github.com/Pauloh7/scraping-fleet/tree/data).
 
 The [vendor portal of North Carolina](docs/ncevp.md), USA, only shows its listing to a browser. The fleet
-opens one for that and for nothing else: 21 pages by clicking, then 209 solicitations over plain HTTP.
+opens one for that and for nothing else: the listing by clicking, then each solicitation and its
+attachments over plain HTTP.
 
 | Open on | Announced by the site | Read | Rows in its spreadsheet | Verdict |
 |---|---:|---:|---:|---|
 | 21/12/2026 | 209 | 209 | 209 | [`ok`](examples/verdict_ncevp_2026-12-21.json) |
+| 21/12/2026, later, with 380 attachments | 210 | 210 | 210 | [`ok`](examples/verdict_ncevp_attachments_2026-12-21.json) |
+
+[Crossref's REST API](docs/crossref.md) is JSON, walked by cursor, one chain per day. There each
+type of work is a group, and the count the API gives per type must equal what the walk brought.
+
+| SciELO Brazil works indexed on | Announced by the API | Read | Groups (day, type) | Verdict |
+|---|---:|---:|---:|---|
+| 17 to 19/12/2026 | 5,060 | 5,060 | 7 | [`ok`](examples/verdict_crossref_2026-12-21.json) |
 
 ## What is in it
 
@@ -44,15 +53,18 @@ opens one for that and for nothing else: 21 pages by clicking, then 209 solicita
   it found, and stays below it while the run lasts.
 - **Retries only for what is transient**: a network error comes back later; an unknown layout stops
   at once, for someone to look.
-- **A browser only when needed** (Playwright): each source says which pages ask for one. It waits for
-  the same turns as everything else and says it is a browser without a window.
-- **Proxies**, if you have them: one that fails is left alone for a while, and nothing goes out without
-  one. They do not make the fleet ask for more.
+- **A browser only when needed** (Playwright): each source says which pages ask for one. Those go to a
+  lane of their own, served by an image with Chromium (1.12 GB), while the rest runs on one without it
+  (286 MB). It waits for the same turns as everything else and says it is a browser without a window.
+- **Proxies**, if you have them: one that fails is left alone for a while, a site that is down does not
+  count against it, and nothing goes out without one. They do not make the fleet ask for more.
 - **A verdict**: announced = listed = read = independent check. Anything else is `incomplete`,
   `suspect` or `error`, with the reason.
-- **Autoscaling on Kubernetes** (KEDA): from zero to 8 workers, by the work left.
+- **Autoscaling on Kubernetes** (KEDA): from zero to 8 workers by the work left, and from zero to 2
+  with a browser by the listings left.
 - **History in MySQL**: every version of each item, and only the missing days are collected.
-- **Metrics** in Prometheus and Grafana, and 239 tests, some on real Redis, MySQL and Chromium in
+- **Metrics and alerts** in Prometheus and Grafana, with each alert rule tested; **a trace per task**
+  (OpenTelemetry, in Jaeger); 317 tests, some on real Redis, MySQL and Chromium, and mypy, in
   [CI](.github/workflows/ci.yml).
 
 ![Grafana during a run: about 40 requests per second, the queue rising to 4,000 tasks and falling to zero, and the pages that came blocked or incomplete.](docs/img/grafana.png)
@@ -89,17 +101,22 @@ The database, the faults and Kubernetes are in [Running it](docs/running.md).
 |---|---|
 | [How it works](docs/how-it-works.md) | queue, retries, shutdown, pacing, reading, every verdict, and the test site whose faults are switched on at will |
 | [The Official Gazette](docs/sigpub.md) | what is checked, how the site limits requests, and the daily collection |
-| [A listing that needs a browser](docs/ncevp.md) | the North Carolina portal, what the browser may do, and proxies |
-| [Running it](docs/running.md) | compose, database, Kubernetes with KEDA |
+| [A listing that needs a browser](docs/ncevp.md) | the North Carolina portal, what the browser may do, attachments, and proxies |
+| [A JSON API, walked by cursor](docs/crossref.md) | Crossref: one chain per day, the facet as the count, the API's rules |
+| [Running it](docs/running.md) | the two images, compose, alerts and traces, database, Kubernetes with KEDA |
 | [Measurements](docs/measurements.md) | the numbers of each run, and how they were taken |
 | [Tests](docs/tests.md) | what each file proves |
 | [Known limitations](docs/limitations.md) | what it does not do |
 
 ## Next steps
 
-1. **OpenTelemetry:** one trace per task, from claim to completion.
-2. **Other SIGPub associations:** the same source takes other states (`--association`), but the
+1. **Other SIGPub associations:** the same source takes other states (`--association`), but the
    edition labels and messages were only checked on AMUPE.
+2. **An Alertmanager**, so the alerts reach someone instead of waiting in Prometheus.
+
+[fingerprint-lab](https://github.com/Pauloh7/fingerprint-lab), a companion project, measures what
+scraping clients reveal (TLS, HTTP/2 and JavaScript fingerprints), curl_cffi and Playwright among
+them, the two clients this fleet uses.
 
 ## License
 

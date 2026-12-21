@@ -31,7 +31,7 @@ PACING_WAIT = Histogram(
 )
 PROXY_REQUESTS = Counter(
     "fleet_proxy_requests_total",
-    "Requests (or browser sessions) that left through each proxy, by result (ok, failed)",
+    "Requests (or browser sessions) through each proxy, by result (ok, failed, site failed, unknown)",
     ["proxy", "result"],
 )
 BROWSER_SESSION = Histogram(

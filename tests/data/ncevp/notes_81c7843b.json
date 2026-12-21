@@ -1,0 +1,46 @@
+{
+ "MoreRecords": false,
+ "ItemCount": 1,
+ "PageCount": 1,
+ "PageNumber": 1,
+ "PageSize": 15,
+ "NextPagePagingCookie": null,
+ "Records": [
+  {
+   "AttachmentUrl": "/_entity/annotation/c13a8241-76fd-f111-a2d0-001dd80db495/863ea987-6d3e-ed11-9daf-001dd805ec0b",
+   "AttachmentContentType": "application/pdf",
+   "AttachmentFileName": "POSTED Ad 298-FY27-CREF-BID-TWA-StageAirHandler.pdf",
+   "AttachmentIsImage": false,
+   "AttachmentSizeDisplay": "93.70 KB",
+   "CreatedOn": "/Date(1797881982000)/",
+   "CreatedOnDisplay": "2026-12-21T19:39:42Z",
+   "HasAttachment": true,
+   "Subject": "Solicitation File Attachment",
+   "Text": "",
+   "UnformattedText": "",
+   "PostedByName": "removed",
+   "IsPrivate": false,
+   "Id": "c13a8241-76fd-f111-a2d0-001dd80db495",
+   "EntityName": "annotation",
+   "Attributes": [
+    {
+     "Name": "objectid",
+     "Type": "Microsoft.Xrm.Sdk.EntityReference",
+     "Value": {
+      "Id": "81c7843b-76fd-f111-a2d0-001dd80db495",
+      "LogicalName": "evp_solicitation",
+      "Name": null,
+      "KeyAttributes": [],
+      "RowVersion": null,
+      "ExtensionData": null
+     },
+     "FormattedValue": "",
+     "DateTimeFormat": "DateAndTime",
+     "DisplayValue": "",
+     "AttributeMetadata": null,
+     "DateTimeBehavior": null
+    }
+   ]
+  }
+ ]
+}

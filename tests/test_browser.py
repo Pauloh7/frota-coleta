@@ -55,7 +55,16 @@ async def test_walks_every_page_and_ends_ok(redis, monkeypatch):
         (c["id"], c["number"], c["title"]) for c in solicitations(23)
     ]
     # Each page once, in one session, and the details without the browser.
-    assert app.state.requests == {"page": 1, "grid 1": 1, "grid 2": 1, "grid 3": 1, "export": 1, "detail": 23}
+    tokens = app.state.requests.pop("token")
+    # 23 attachment lists, the 20th in two pages; a token per session, or one per slot when they race.
+    assert app.state.requests == {
+        "page": 1, "grid 1": 1, "grid 2": 1, "grid 3": 1, "export": 1, "detail": 23, "notes": 24
+    }  # fmt: skip
+    assert 1 <= tokens <= CONFIG.concurrency
+    by_id = {i["id"]: i for i in v["items"]}
+    cards = solicitations(23)
+    assert [len(by_id[c["id"]]["attachments"]) for c in cards] == [17 if n == 19 else n % 4 for n in range(23)]
+    assert by_id[cards[3]["id"]]["attachments"][2]["file"] == "Addendum 3 NC-0004.pdf"
     assert all("HeadlessChrome" in a for a in app.state.agents)  # it says what it is
     assert not any("HeadlessChrome" in a for a in app.state.detail_agents)
 
@@ -145,3 +154,54 @@ async def test_without_a_browser_the_task_dies_with_the_reason(redis, monkeypatc
     await asyncio.wait_for(run(redis, fetcher, CONFIG, until_empty=True), timeout=20)
     await fetcher.close()
     assert (await state.verdict(redis, queue, run_id))["dead_by_reason"] == {"NoBrowser": 1}
+
+
+async def test_light_and_browser_workers_each_take_only_their_lane(redis, monkeypatch):
+    source = SOURCES["ncevp"]
+    app = create_portal(23)
+    queue = Queue(redis)
+    await queue.setup()
+    light_config = Config(**{**CONFIG.__dict__, "lanes": ("http",)})
+    browser_config = Config(**{**CONFIG.__dict__, "lanes": ("browser",), "concurrency": 1})
+    browser, fetchers = Browser(TIMEOUT_S), [HttpFetcher(timeout_s=10), HttpFetcher(timeout_s=10)]
+    with serve(app) as base:
+        monkeypatch.setattr(source, "base", base)
+        monkeypatch.setattr(source, "min_interval_ms", 0)
+        run_id = await state.create_run(redis, queue, source, status="open")
+        try:
+            # The light one, without a browser, must not die of the listing: it is not its lane.
+            light = run(redis, fetchers[0], light_config, until_empty=False, name="light")
+            heavy = run(redis, fetchers[1], browser_config, until_empty=True, browser=browser, name="heavy")
+            light_task = asyncio.create_task(light)
+            await asyncio.wait_for(heavy, timeout=60)
+            while await queue.open_count(run_id):
+                await asyncio.sleep(0.05)
+            light_task.cancel()
+            await asyncio.gather(light_task, return_exceptions=True)
+        finally:
+            await browser.close()
+            for f in fetchers:
+                await f.close()
+    v = await state.verdict(redis, queue, run_id)
+    assert v["status"] == "ok" and v["detailed"] == 23, v
+    assert app.state.requests["page"] == 1
+
+
+async def test_an_attachment_missing_from_the_list_is_not_taken_for_none(redis, monkeypatch):
+    cards = solicitations(23)
+    v = await collect(redis, monkeypatch, create_portal(23, Trouble(notes_lose=cards[2]["id"])))
+    assert v["status"] == "incomplete" and v["missing_detail"] == [cards[2]["id"]], v
+    assert v["dead_by_reason"] == {"IncompletePage (after 3 attempts)": 1}
+
+
+async def test_an_attachment_of_another_solicitation_kills_the_detail(redis, monkeypatch):
+    cards = solicitations(23)
+    v = await collect(redis, monkeypatch, create_portal(23, Trouble(notes_of_other=cards[5]["id"])))
+    assert v["status"] == "incomplete" and v["dead_by_reason"] == {"Inconsistent": 1}, v
+
+
+async def test_a_token_that_stops_working_is_asked_for_again(redis, monkeypatch):
+    app = create_portal(23, Trouble(token_posts=5))
+    v = await collect(redis, monkeypatch, app)
+    assert v["status"] == "ok", v
+    assert app.state.requests["token"] >= 5  # 24 lists, 5 each

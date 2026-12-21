@@ -15,7 +15,7 @@ from fleet import archive, state, storage
 from fleet.fetcher import HttpFetcher
 from fleet.queue import RUNS, Queue
 from fleet.sources import SOURCES
-from fleet.storage import Item, Run, RunItem, run_items, store_run
+from fleet.storage import Item, Run, RunItem, changes, run_items, store_run
 from fleet.worker import run
 from target_site.app import Faults
 
@@ -177,3 +177,39 @@ async def test_seeded_day_has_the_same_parameters_as_a_manual_seed(redis, engine
     await queue.setup()
     await state.create_run(redis, queue, SOURCES["sigpub"], association="amupe", day="2026-12-18")
     assert await seed(redis, engine, limit=1) == ["17"]
+
+
+# Changes between runs
+
+
+def nc(run_id: str, created: str, items: list[dict], status: str = "ok") -> tuple[dict, list[dict]]:
+    v = {**verdict(run_id, len(items), status), "source": "ncevp", "params": {"status": "open"}, "created_at": created}
+    return v, items
+
+
+def test_changes_are_only_between_two_ok_runs(engine):
+    a = [item("s1", number="NC-1"), item("s2", number="NC-2"), item("s3", number="NC-3")]
+    b = [item("s2", number="NC-2"), item("s3", number="NC-3", title="Portaria nº 2"), item("s4", number="NC-4")]
+    store_run(engine, *nc("r1", "2026-12-20T10:00:00+00:00", a))
+    assert changes(engine, "ncevp").before is None  # one run: nothing to compare with
+
+    # A run that is not proven complete is never one of the two: s1..s3 missing from it proves nothing.
+    store_run(engine, *nc("r2", "2026-12-21T10:00:00+00:00", [], status="incomplete"))
+    assert changes(engine, "ncevp").before is None
+
+    store_run(engine, *nc("r3", "2026-12-22T10:00:00+00:00", b))
+    c = changes(engine, "ncevp")
+    assert (c.before, c.after) == ("r1", "r3")
+    assert [i["id"] for i in c.opened] == ["s4"] and [i["id"] for i in c.gone] == ["s1"]
+    assert [(i["id"], fields) for i, fields in c.changed] == [("s3", ["title"])]
+
+
+def test_the_changes_report(engine, monkeypatch):
+    from fleet import cli
+
+    store_run(engine, *nc("r1", "2026-12-20T10:00:00+00:00", [item("s1", number="NC-1")]))
+    store_run(engine, *nc("r3", "2026-12-22T10:00:00+00:00", [item("s2", number="NC-2", department="DOT")]))
+    monkeypatch.setattr(cli, "_engine", lambda config: engine)
+    text = cli._changes(None, "ncevp")
+    assert "### Opened (1)\n\n- NC-2 · Portaria nº 1 · DOT\n" in text
+    assert "### No longer open (1)\n\n- NC-1 · Portaria nº 1\n" in text and "### Changed (0)\n\n- none" in text
