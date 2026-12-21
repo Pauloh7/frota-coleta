@@ -1,5 +1,7 @@
 # frota-coleta
 
+[![CI](https://github.com/Pauloh7/frota-coleta/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Pauloh7/frota-coleta/actions/workflows/ci.yml)
+
 [English](README.md) · **Português**
 
 Coleta distribuída que prova que deu certo. Vários workers dividem uma fila em Redis
@@ -39,14 +41,19 @@ português, porque são os do site.
 
 - **Fila** ([`fleet/queue.py`](fleet/queue.py)): a tarefa só sai do stream (`XACK` +
   `XDEL`) quando termina, com sucesso ou morta. Então `XLEN` é o trabalho que falta de
-  verdade, e é o número que um autoscaler pode ler. Tarefa reservada por um worker que
-  morreu volta para outro com `XAUTOCLAIM` depois do prazo de reserva.
+  verdade, e é o número que um autoscaler pode ler. O worker renova a reserva da
+  tarefa que está rodando, então uma tarefa lenta continua com o dono; a de um worker que
+  morreu vai para outro com `XAUTOCLAIM` depois do prazo de reserva. O que precisa
+  acontecer de uma vez só (devolver ao stream uma tarefa agendada, renovar só a reserva que
+  ainda é sua, reenfileirar, limpar) é um script Lua.
 - **Novas tentativas** ([`fleet/worker.py`](fleet/worker.py)): rede, 5xx, página
   incompleta e bloqueio voltam com espera exponencial e sorteio, até
   `FLEET_MAX_ATTEMPTS`. Layout desconhecido, página que se contradiz e 404 de algo que a
   própria listagem mostrou morrem na hora: tentar de novo não resolve, e alguém precisa
   olhar. Um 429 é do site, não da tarefa: a tarefa é adiada sem gastar tentativa, até
-  `FLEET_MAX_DEFERRALS`.
+  `FLEET_MAX_DEFERRALS`. Uma exceção do próprio código conta como tentativa e termina como
+  tarefa morta, com a exceção no motivo. A tarefa que derruba todo worker que a pega é
+  abandonada depois de `FLEET_MAX_DELIVERIES` entregas.
 - **Ritmo** ([`fleet/pacing.py`](fleet/pacing.py)): antes de cada requisição o worker
   precisa pegar a chave `fleet:pace:{domínio}` com `SET NX PX`. Só um consegue por
   intervalo, somando todos os workers. O intervalo se ajusta sozinho (AIMD):
@@ -179,6 +186,17 @@ Prometheus em <http://localhost:9090>. Para mudar o número de workers:
 `fleet verify` sai com código 0 só para `ok` e `confirmed_empty`, então dá para usar como
 trava num pipeline.
 
+Quando uma execução termina `incomplete` e a causa é corrigida (um leitor atualizado para o
+layout novo, por exemplo), só as tarefas mortas rodam de novo, e o veredito é calculado
+sobre a execução inteira:
+
+```
+docker compose run --rm --no-deps worker python -m fleet requeue-dead <execução> --only UnknownStructure
+```
+
+Semear uma execução apaga do Redis as já terminadas que foram semeadas ou reenfileiradas há
+mais de 7 dias (`FLEET_RUN_TTL_S`). Exporte com `verify --out` o que quiser guardar.
+
 ## Medido em 20/12/2026
 
 Windows 11, Docker Desktop 29.7.2, Python 3.12. Estas execuções usaram o commit
@@ -233,7 +251,10 @@ em [`tests/test_queue.py`](tests/test_queue.py).
 
 ## Testes
 
-`pytest`: 87 testes, que levam cerca de 18 s (20/12/2026).
+`pytest -n 4`: 108 testes, que levam cerca de 15 s (21/12/2026). Usam um Redis em memória.
+Com `TEST_REDIS_URL`, os de fila e os de ponta a ponta rodam contra um servidor de verdade,
+cujo banco é **apagado** antes de cada teste. O [CI](.github/workflows/ci.yml) faz os dois, e
+também sobe a frota no compose com falhas ligadas e exige veredito `ok`.
 
 - **Leitura do site-alvo** ([`tests/test_notices.py`](tests/test_notices.py)): o HTML que
   o próprio site gera e mutações dele. Primeira, uma do meio e última linha removidas;
@@ -243,7 +264,9 @@ em [`tests/test_queue.py`](tests/test_queue.py).
   valor e data fora do formato. Nenhuma mutação sai como página lida com menos avisos.
 - **Fila e ritmo** ([`tests/test_queue.py`](tests/test_queue.py)): não publicar a mesma
   URL duas vezes; tarefa reagendada só volta depois da espera; tarefa de worker morto
-  volta para outro; concluir a mesma tarefa duas vezes não estraga a contagem; o ritmo
+  volta para outro; reserva renovada não, e renovar nunca toma a tarefa de volta; workers
+  que devolvem tarefas agendadas ao mesmo tempo não as duplicam; tarefa reenfileirada volta
+  inteira, com a contagem zerada; concluir a mesma tarefa duas vezes não estraga a contagem; o ritmo
   vale entre workers; 429 pausa o domínio; 429 seguidos alongam a pausa sem mexer no
   ritmo; a rajada de 429 conta uma vez; o piso aprendido; sem 429, o intervalo volta ao
   mínimo.
@@ -254,6 +277,12 @@ em [`tests/test_queue.py`](tests/test_queue.py).
   vazio; outro dia; outra entidade; resumo ausente; mensagem de vazio com outro texto e
   solta numa página com resultados; corpo e rodapé da matéria ausentes; edição, dia e
   código que não conferem; rótulos de edição desconhecidos.
+- **SIGPub, a cadeia inteira** ([`tests/test_sigpub_end_to_end.py`](tests/test_sigpub_end_to_end.py)):
+  a frota coleta um dia sem rede, a partir das páginas de busca gravadas: 193 entidades, 30
+  matérias e a edição. As páginas das matérias e o PDF são derivados do que foi gravado,
+  como o arquivo explica. Termina `ok` com um pedido por página. Um código só no PDF, ou
+  ausente dele, é `suspect`. Um cartão a menos na página 2, um 404 na página 2, uma entidade
+  fora do ar e a mensagem de vazio com outro texto nunca terminam `ok`.
 - **Ponta a ponta** ([`tests/test_end_to_end.py`](tests/test_end_to_end.py)): três
   workers contra o site-alvo.
   - Sem falhas e com falhas passageiras: `ok`, e cada item é comparado campo a campo com
@@ -266,6 +295,11 @@ em [`tests/test_queue.py`](tests/test_queue.py).
   - Site que responde 429 sem `Retry-After` e põe de castigo quem passa do limite, com
     todos os workers no mesmo IP: `ok` com `max_attempts` 2, e os 429 abaixo da
     metade das respostas boas.
+  - Leitura mais longa que o prazo de reserva: `ok`, e a página é lida uma vez só.
+  - Erro no próprio código e tarefa que derruba todo worker: tarefas mortas, com o motivo.
+  - Layout trocado e depois corrigido: o `requeue-dead` leva de `incomplete` a `ok`.
+  - A limpeza apaga todas as chaves de uma execução antiga e poupa as recentes e as não
+    terminadas.
 
 ## Próximas etapas
 
@@ -280,18 +314,12 @@ em [`tests/test_queue.py`](tests/test_queue.py).
 
 ## Limitações conhecidas
 
-- A trava `fleet:clock`, que devolve as tarefas agendadas ao stream, é apagada sem
-  conferir o dono. Se um worker levar mais de 5 s para mover um lote, dois workers podem
-  mover a mesma tarefa, o que gera uma cópia. As cópias não estragam o veredito, porque
-  os resultados são gravados por id, mas custam uma requisição a mais.
-- Uma exceção do próprio código, que não seja uma falha do site, deixa a tarefa
-  reservada, e ela volta pelo `XAUTOCLAIM`. Se o erro se repetir sempre, a tarefa fica
-  voltando até alguém corrigir. Ainda não há um limite de entregas.
-- As imagens do Prometheus e do Grafana no compose não estão com versão fixada.
-- A reserva de uma tarefa não é renovada enquanto ela roda. Ler o PDF de uma edição de
-  467 páginas levou 42 s, mais que o prazo padrão de 30 s: nesse caso outro worker pega a
-  mesma tarefa e baixa o PDF de novo. Na coleta real, o prazo foi de 3 min
-  (`FLEET_CLAIM_TIMEOUT_MS=180000`).
+- Se o Redis cair enquanto um worker reserva uma tarefa, o processo do worker sai com o
+  erro, e o compose não o reinicia. Se o Redis voltar com os dados, a tarefa que
+  estava com ele volta depois do prazo de reserva.
+- Ler o PDF da edição de 467 páginas leva cerca de 42 s. A reserva é renovada nesse tempo
+  (conferido em 21/12/2026 com prazo de 6 s: lido uma vez, 562 códigos), mas a edição só é
+  conferida depois disso.
 - SIGPub: só se chega a uma edição por uma matéria dela. Uma edição do dia em que
   nenhuma matéria aparece na busca nunca é baixada nem conferida.
 - SIGPub: os rótulos de edição aceitos são os vistos em 20/12/2026 (`4246` e

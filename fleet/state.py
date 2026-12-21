@@ -10,7 +10,8 @@ A run only ends as `ok` when:
 
 Keys per run (`fleet:run:{id}:...`): `meta`, `groups` (set), `announced` (hash group →
 total), `conflicts` (set), `listed` (hash id → group), `items` (hash id → json),
-`checks_expected`, `checks_read` and `check_ids` (sets).
+`checks_expected`, `checks_read` and `check_ids` (sets). A new one must go into
+`queue.RUN_KEYS`, or purging the run leaves it behind.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from datetime import UTC, datetime
 
 from redis.asyncio import Redis
 
-from .queue import Queue, run_key
+from .queue import RUNS, Queue, run_key
 from .sources.base import ReadResult, Source
 
 
@@ -37,7 +38,7 @@ async def create_run(redis: Redis, queue: Queue, source: Source, **params: str) 
             "created_at": now.isoformat(timespec="seconds"),
         },
     )
-    await redis.zadd("fleet:runs", {run: now.timestamp()})
+    await redis.zadd(RUNS, {run: now.timestamp()})
     for task in source.seed(run, **params):
         await queue.publish(task)
     return run

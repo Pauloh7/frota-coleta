@@ -62,6 +62,17 @@
       "targets": [
         { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(fleet_pacing_wait_seconds_bucket[1m])))", "legendFormat": "p95" }
       ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Adaptive interval between requests, by domain",
+      "gridPos": { "x": 0, "y": 24, "w": 24, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "max by (domain) (fleet_domain_interval_seconds)", "legendFormat": "{{domain}}" }
+      ]
     }
   ]
 }

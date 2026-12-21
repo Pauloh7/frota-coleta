@@ -88,6 +88,75 @@ async def test_finishing_twice_does_not_break_the_count(redis):
     assert await queue.open_count("r1") == 1  # the other task is still open
 
 
+async def test_renewed_claim_does_not_go_to_another_worker(redis):
+    queue = await new_queue(redis, claim_ms=150)
+    await queue.publish(task())
+    claim = await queue.claim("slow", block_ms=10)
+    for _ in range(4):  # 240 ms in total, more than the timeout
+        await asyncio.sleep(0.06)
+        assert await queue.renew(claim)
+        assert await queue.claim("other", block_ms=1) is None
+
+
+async def test_renewing_does_not_steal_the_task_back(redis):
+    queue = await new_queue(redis, claim_ms=50)
+    await queue.publish(task())
+    frozen = await queue.claim("frozen", block_ms=10)
+    await asyncio.sleep(0.1)
+    current = await queue.claim("alive", block_ms=10)
+    assert not await queue.renew(frozen)
+    assert await queue.renew(current)
+    await queue.done(current)
+    assert not await queue.renew(current)  # finished: nobody holds it any more
+
+
+async def test_deliveries_count_workers_and_not_renewals(redis):
+    queue = await new_queue(redis, claim_ms=50)
+    await queue.publish(task())
+    claim = await queue.claim("c1", block_ms=10)
+    assert claim.deliveries == 1
+    for n in (2, 3):
+        await queue.renew(claim)
+        await asyncio.sleep(0.1)
+        claim = await queue.claim(f"c{n}", block_ms=10)
+        assert claim.deliveries == n
+
+
+async def test_workers_releasing_at_the_same_time_do_not_duplicate_tasks(redis):
+    queue = await new_queue(redis)
+    for i in range(50):
+        await queue.publish(task(f"http://target/notices/{i}"))
+        await queue.reschedule(await queue.claim("c1", block_ms=10), "Server5xx: status 503", wait_s=0)
+    released = await asyncio.gather(*(queue.release_scheduled(batch=20) for _ in range(8)))
+    assert sum(released) == 50
+    assert await redis.xlen("fleet:tasks") == 50 and await redis.zcard("fleet:scheduled") == 0
+
+
+async def dead_task(queue, url: str, reason: str) -> None:
+    await queue.publish(Task(run="r1", kind="detail", url=url, data={"key": url, "n": 1}, attempts=4))
+    await queue.kill(await queue.claim("c1", block_ms=10), reason)
+
+
+async def test_requeued_task_comes_back_whole_with_a_clean_count(redis):
+    queue = await new_queue(redis)
+    await dead_task(queue, "u1", "Server5xx (after 5 attempts): status 503")
+    assert await queue.requeue_dead("r1") == 1
+    assert await queue.requeue_dead("r1") == 0  # it is not dead any more
+    assert await queue.dead("r1") == {} and await queue.open_count("r1") == 1
+    back = (await queue.claim("c1", block_ms=10)).task
+    assert (back.url, back.data, back.attempts, back.deferrals) == ("u1", {"key": "u1", "n": 1}, 0, 0)
+    assert back.last_error == "Server5xx (after 5 attempts): status 503"
+
+
+async def test_requeue_only_one_failure_class(redis):
+    queue = await new_queue(redis)
+    await dead_task(queue, "u1", "Blocked (after 5 attempts): not a robot")
+    await dead_task(queue, "u2", "UnknownStructure: 0 tables")
+    assert await queue.requeue_dead("r1", only="Unknown") == 0  # the whole name, not a prefix
+    assert await queue.requeue_dead("r1", only="Blocked") == 1
+    assert [d["url"] for d in (await queue.dead("r1")).values()] == ["u2"]
+
+
 async def test_domain_pacing_applies_to_everyone(redis):
     start = time.perf_counter()
     await wait_turn(redis, "target", 200)

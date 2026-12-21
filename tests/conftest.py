@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import threading
 import time
 from contextlib import contextmanager
@@ -7,13 +8,19 @@ from contextlib import contextmanager
 import fakeredis
 import pytest
 import uvicorn
+from redis.asyncio import Redis
 
 from target_site.app import Faults, create_app
 
 
 @pytest.fixture
 async def redis():
-    r = fakeredis.FakeAsyncRedis(decode_responses=True)
+    """In-memory Redis, or a real one with TEST_REDIS_URL (its database is ERASED at each test)."""
+    if url := os.environ.get("TEST_REDIS_URL"):
+        r = Redis.from_url(url, decode_responses=True)
+        await r.flushdb()
+    else:
+        r = fakeredis.FakeAsyncRedis(decode_responses=True)
     yield r
     await r.aclose()
 
