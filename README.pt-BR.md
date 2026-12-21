@@ -54,6 +54,9 @@ português, porque são os do site.
   `FLEET_MAX_DEFERRALS`. Uma exceção do próprio código conta como tentativa e termina como
   tarefa morta, com a exceção no motivo. A tarefa que derruba todo worker que a pega é
   abandonada depois de `FLEET_MAX_DELIVERIES` entregas.
+- **Desligamento**: ao receber SIGTERM, o worker não pega nada novo, tem
+  `FLEET_SHUTDOWN_GRACE_S` para terminar o que está fazendo e devolve o resto à fila na hora,
+  sem gastar tentativa. Assim, tirar workers não custa trabalho.
 - **Ritmo** ([`fleet/pacing.py`](fleet/pacing.py)): antes de cada requisição o worker
   precisa pegar a chave `fleet:pace:{domínio}` com `SET NX PX`. Só um consegue por
   intervalo, somando todos os workers. O intervalo se ajusta sozinho (AIMD):
@@ -197,6 +200,48 @@ docker compose run --rm --no-deps worker python -m fleet requeue-dead <execuçã
 Semear uma execução apaga do Redis as já terminadas que foram semeadas ou reenfileiradas há
 mais de 7 dias (`FLEET_RUN_TTL_S`). Exporte com `verify --out` o que quiser guardar.
 
+## No Kubernetes, escalando com a fila
+
+[`k8s/`](k8s/) roda a frota com o [KEDA](https://keda.sh) decidindo quantos workers existem:
+nenhum sem trabalho, um para cada 50 tarefas que faltam, no máximo 8. Com Docker, `kubectl` e
+[kind](https://kind.sigs.k8s.io):
+
+```
+kind create cluster
+docker build -t frota-coleta:local . && kind load docker-image frota-coleta:local
+kubectl apply --server-side -f https://github.com/kedacore/keda/releases/download/v2.21.2/keda-2.21.2.yaml
+kubectl -n keda wait --for=condition=Available deployment --all --timeout=180s
+kubectl apply -k k8s
+k8s/smoke.sh
+```
+
+O [`k8s/smoke.sh`](k8s/smoke.sh) semeia uma execução com zero workers e exige mais de um em
+algum momento, veredito `ok` e zero de novo no fim. O [`k8s/fleet.sh`](k8s/fleet.sh) roda
+qualquer comando da frota dentro do cluster: `k8s/fleet.sh verify <execução>`.
+
+A escala depende de duas coisas:
+- **Dois gatilhos, não um.** O `XLEN` conta as tarefas que esperam e as que estão em
+  andamento, mas não as que aguardam a hora de tentar de novo, que ficam em
+  `fleet:scheduled`. Só um worker as devolve à fila. Escalando só pelo `XLEN`, uma execução em
+  que todas as últimas tarefas estão aguardando (um 429 com pausa longa, por exemplo) vai a
+  zero workers e nunca termina. Um segundo gatilho conta essas tarefas.
+- **Mais workers não passam do ritmo que o site aceita.** O ritmo é por domínio, para a frota
+  inteira. Eles ajudam quando o tempo vai para respostas lentas ou para a leitura, não quando
+  o ritmo é o limite, como no diário da AMUPE.
+
+Medido em 21/12/2026 num k3s 1.34.1 de um nó no Docker (Windows 11), KEDA 2.21.2: 1.234
+avisos, 500 ms por resposta, 4 tarefas por vez em cada worker e falhas
+`{"p_5xx": 0.05, "p_truncate": 0.2, "p_block": 0.03}`. Toda execução que terminou deu `ok`, com
+1.234 de 1.234.
+
+| | |
+|---|---|
+| De 0 a 8 workers (1 aos 2 s, 5 aos 18 s, 8 aos 33 s) | 52 s, e de volta a zero 25 s depois |
+| O mesmo com `maxReplicaCount: 1` | 189 s |
+| 6 pods de worker apagados durante a execução | `ok`; o site serviu cada um dos 1.234 detalhes uma vez só |
+| Só uma tarefa agendada para dali a 45 s, com os dois gatilhos | o worker esperou por ela e a execução terminou, em 93 s |
+| O mesmo só com o gatilho do `XLEN` | zero workers; a tarefa continuava parada aos 100 s, quando o teste acabou |
+
 ## Medido em 20/12/2026
 
 Windows 11, Docker Desktop 29.7.2, Python 3.12. Estas execuções usaram o commit
@@ -251,10 +296,11 @@ em [`tests/test_queue.py`](tests/test_queue.py).
 
 ## Testes
 
-`pytest -n 4`: 108 testes, que levam cerca de 15 s (21/12/2026). Usam um Redis em memória.
+`pytest -n 4`: 110 testes, que levam cerca de 15 s (21/12/2026). Usam um Redis em memória.
 Com `TEST_REDIS_URL`, os de fila e os de ponta a ponta rodam contra um servidor de verdade,
 cujo banco é **apagado** antes de cada teste. O [CI](.github/workflows/ci.yml) faz os dois, e
-também sobe a frota no compose com falhas ligadas e exige veredito `ok`.
+também sobe a frota no compose com falhas ligadas e num cluster kind com KEDA, e exige
+veredito `ok` nos dois.
 
 - **Leitura do site-alvo** ([`tests/test_notices.py`](tests/test_notices.py)): o HTML que
   o próprio site gera e mutações dele. Primeira, uma do meio e última linha removidas;
@@ -293,11 +339,13 @@ também sobe a frota no compose com falhas ligadas e exige veredito `ok`.
   - Worker que morre com a primeira página reservada: `ok`, porque a página é recuperada.
   - Aviso listado que dá 404: `incomplete`.
   - Site que responde 429 sem `Retry-After` e põe de castigo quem passa do limite, com
-    todos os workers no mesmo IP: `ok` com `max_attempts` 2, e os 429 abaixo da
-    metade das respostas boas.
+    todos os workers no mesmo IP: `ok` com `max_attempts` 2, e menos respostas
+    429 do que boas.
   - Leitura mais longa que o prazo de reserva: `ok`, e a página é lida uma vez só.
   - Erro no próprio código e tarefa que derruba todo worker: tarefas mortas, com o motivo.
   - Layout trocado e depois corrigido: o `requeue-dead` leva de `incomplete` a `ok`.
+  - Um worker que recebe ordem de parar termina o que consegue, não pega nada novo e devolve o
+    resto.
   - A limpeza apaga todas as chaves de uma execução antiga e poupa as recentes e as não
     terminadas.
 
@@ -306,17 +354,18 @@ também sobe a frota no compose com falhas ligadas e exige veredito `ok`.
 1. **Navegador só quando precisa:** pool de Playwright para as páginas que o HTTP não
    lê (desafio em JavaScript no site-alvo), com o motivo de cada escalonamento nas
    métricas.
-2. **Kubernetes:** manifestos para kind/k3d e KEDA escalando os workers pelo tamanho do
-   stream.
-3. **OpenTelemetry:** um trace por tarefa, da reserva à conclusão.
+2. **OpenTelemetry:** um trace por tarefa, da reserva à conclusão.
+3. **Banco de dados:** os itens de cada execução em PostgreSQL, com coleta diária incremental.
 4. **Outras associações do SIGPub:** a mesma fonte serve outros estados
    (`--association`), mas os rótulos de edição e as mensagens só foram conferidos na AMUPE.
 
 ## Limitações conhecidas
 
-- Se o Redis cair enquanto um worker reserva uma tarefa, o processo do worker sai com o
-  erro, e o compose não o reinicia. Se o Redis voltar com os dados, a tarefa que
-  estava com ele volta depois do prazo de reserva.
+- Se o Redis cair, os workers saem com o erro e o compose ou o Kubernetes os reinicia até ele
+  voltar. A execução só continua de onde estava se o Redis guardou os dados: no Kubernetes ele
+  grava num volume; no compose, só o que o contêiner salvou.
+- Os manifestos do Kubernetes não têm Prometheus nem Grafana: os pods expõem `/metrics` e têm
+  as anotações de costume, mas nada ali as lê.
 - Ler o PDF da edição de 467 páginas leva cerca de 42 s. A reserva é renovada nesse tempo
   (conferido em 21/12/2026 com prazo de 6 s: lido uma vez, 562 códigos), mas a edição só é
   conferida depois disso.

@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: fleet
+resources:
+  - namespace.yaml
+  - redis.yaml
+  - target.yaml
+  - worker.yaml
+  - scaledobject.yaml
+# Built and loaded into the cluster locally. For a registry: kustomize edit set image.
+images:
+  - name: frota-coleta
+    newTag: local

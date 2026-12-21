@@ -1,0 +1,31 @@
+# Workers follow the work left: from zero, when there is none, up to maxReplicaCount.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+spec:
+  scaleTargetRef: { name: worker }
+  minReplicaCount: 0
+  maxReplicaCount: 8
+  pollingInterval: 5
+  cooldownPeriod: 30 # from the last task to zero workers
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown: { stabilizationWindowSeconds: 30 }
+  triggers:
+    # XLEN of the stream: a task only leaves it when it ends, so this counts the ones waiting
+    # and the ones being worked on.
+    - type: redis-streams
+      metadata:
+        address: redis.fleet.svc.cluster.local:6379
+        stream: fleet:tasks
+        streamLength: "50" # tasks per worker
+    # ZCARD of the retries waiting for their time, which are not in the stream. Only a worker
+    # moves them back, so without this trigger a run whose last tasks are all waiting would
+    # scale to zero and never finish.
+    - type: redis
+      metadata:
+        address: redis.fleet.svc.cluster.local:6379
+        listName: fleet:scheduled
+        listLength: "50"

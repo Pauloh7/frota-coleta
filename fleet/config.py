@@ -36,6 +36,9 @@ class Config:
     claim_timeout_ms: int = 30_000
     # How many workers may die holding the same task before the task is given up on.
     max_deliveries: int = 5
+    # On SIGTERM, how long to finish the tasks in progress before handing them back. It must be
+    # shorter than what the orchestrator waits before SIGKILL (30 s in compose and Kubernetes here).
+    shutdown_grace_s: float = 20.0
     # Seeding a run deletes the finished ones older than this, so Redis does not grow forever.
     run_ttl_s: float = 7 * 24 * 3600
     concurrency: int = 8
@@ -56,6 +59,7 @@ class Config:
             backoff_max_s=_float("FLEET_BACKOFF_MAX_S", cls.backoff_max_s),
             claim_timeout_ms=_int("FLEET_CLAIM_TIMEOUT_MS", cls.claim_timeout_ms),
             max_deliveries=_int("FLEET_MAX_DELIVERIES", cls.max_deliveries),
+            shutdown_grace_s=_float("FLEET_SHUTDOWN_GRACE_S", cls.shutdown_grace_s),
             run_ttl_s=_float("FLEET_RUN_TTL_S", cls.run_ttl_s),
             concurrency=_int("FLEET_CONCURRENCY", cls.concurrency),
             timeout_s=_float("FLEET_TIMEOUT_S", cls.timeout_s),

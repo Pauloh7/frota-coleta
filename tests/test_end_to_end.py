@@ -91,7 +91,9 @@ async def test_site_limit_without_retry_after_ends_ok_without_using_attempts(red
     # The pacing learned: each time the site refuses, the 12 requests in flight (3 workers × 4)
     # come back with 429, but the fleet stops and slows down instead of insisting during the ban.
     # In the first real run (fixed 1 s pause) there were 956 refusals for 486 good responses.
-    assert counts["429"] < (counts["listing"] + counts["detail"]) / 2, counts
+    # Measured here on 21/12/2026, for 137 good ones: 35 to 70 refusals, and about 400 when the
+    # fleet just waits a fixed 20 ms and insists.
+    assert counts["429"] < counts["listing"] + counts["detail"], counts
 
 
 async def test_changed_layout_never_ends_ok(redis):
@@ -147,13 +149,14 @@ async def test_reading_longer_than_the_claim_timeout_happens_once(redis, monkeyp
     def slow_read(task, response):
         if task.kind == "listing":
             listings.append(task.url)
-            end = time.perf_counter() + 0.8  # busy, like a parser, and not asleep
+            end = time.perf_counter() + 3  # busy, like a parser, and not asleep
             while time.perf_counter() < end:
                 pass
         return read(task, response)
 
     monkeypatch.setattr(source, "read", slow_read)
-    config = Config(**{**FAST.__dict__, "claim_timeout_ms": 300})
+    # Not shorter: the busy thread holds the GIL, and a loaded machine may delay a renewal by 1 s.
+    config = Config(**{**FAST.__dict__, "claim_timeout_ms": 1500})
     with target_site(20) as (base, _):
         v = await collect(redis, base, config=config)
     assert v["status"] == "ok", v
@@ -222,3 +225,57 @@ async def test_purge_leaves_nothing_of_old_runs_and_spares_the_others(redis):
     assert {k async for k in redis.scan_iter(f"fleet:run:{recent}:*")} == before
     assert (await state.verdict(redis, queue, unfinished))["status"] == "running"
     assert await redis.zscore(RUNS, old) is None
+
+
+class StuckFetcher:
+    """Never answers, like a site that hangs or a domain on a long pause."""
+
+    def __init__(self):
+        self.asked = asyncio.Event()
+
+    async def fetch(self, url):
+        self.asked.set()
+        await asyncio.Event().wait()
+
+
+async def test_shutdown_hands_back_what_does_not_finish_in_time(redis):
+    config = Config(**{**FAST.__dict__, "shutdown_grace_s": 0.1})
+    with target_site(130) as (base, _):
+
+        async def worker_shut_down_halfway(queue: Queue, run_id: str) -> None:
+            stop, fetcher = asyncio.Event(), StuckFetcher()
+            worker = asyncio.create_task(run(redis, fetcher, config, stop=stop, name="leaving"))
+            await fetcher.asked.wait()
+            stop.set()
+            await asyncio.wait_for(worker, timeout=5)
+            # Back at once, not after the 30 s of the claim timeout, and with a clean record.
+            again = await queue.claim("next", block_ms=10)
+            assert (again.deliveries, again.task.attempts) == (1, 0)
+            assert await queue.hand_back(again)
+
+        v = await collect(redis, base, config=config, before=worker_shut_down_halfway)
+    assert v["status"] == "ok", v
+    assert v["items"] == expected(130)
+
+
+async def test_shutdown_lets_the_task_in_progress_finish(redis, monkeypatch):
+    source, read = SOURCES["notices"], SOURCES["notices"].read
+    stop = asyncio.Event()
+    running = asyncio.get_running_loop()
+
+    def read_and_stop(task, response):
+        running.call_soon_threadsafe(stop.set)
+        time.sleep(0.3)
+        return read(task, response)
+
+    monkeypatch.setattr(source, "read", read_and_stop)
+    queue = Queue(redis)
+    await queue.setup()
+    with target_site(20) as (base, app):
+        run_id = await state.create_run(redis, queue, source, url=f"{base}/notices")
+        fetcher = HttpFetcher(timeout_s=10)
+        await asyncio.wait_for(run(redis, fetcher, FAST, stop=stop), timeout=10)
+        await fetcher.close()
+    v = await state.verdict(redis, queue, run_id)
+    assert app.state.counts == {"listing": 1}  # it took nothing new
+    assert (v["listed"], v["open_tasks"]) == (20, 20)  # and the listing it had was recorded

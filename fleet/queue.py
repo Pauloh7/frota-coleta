@@ -68,6 +68,16 @@ redis.call('XCLAIM', KEYS[1], ARGV[1], ARGV[2], 0, ARGV[3], 'JUSTID')
 return 1
 """
 
+# KEYS: stream. ARGV: group, consumer, message id, task json.
+HAND_BACK_LUA = """
+local entry = redis.call('XPENDING', KEYS[1], ARGV[1], ARGV[3], ARGV[3], 1)
+if #entry == 0 or entry[1][2] ~= ARGV[2] then return 0 end
+redis.call('XACK', KEYS[1], ARGV[1], ARGV[3])
+redis.call('XDEL', KEYS[1], ARGV[3])
+redis.call('XADD', KEYS[1], '*', 'task', ARGV[4])
+return 1
+"""
+
 # KEYS: dead, open, stream. ARGV: task key, task json.
 REQUEUE_LUA = """
 if redis.call('HDEL', KEYS[1], ARGV[1]) == 0 then return 0 end
@@ -108,6 +118,7 @@ class Queue:
         self.claim_timeout_ms = claim_timeout_ms
         self._release = redis.register_script(RELEASE_LUA)
         self._renew = redis.register_script(RENEW_LUA)
+        self._hand_back = redis.register_script(HAND_BACK_LUA)
         self._requeue = redis.register_script(REQUEUE_LUA)
         self._purge = redis.register_script(PURGE_LUA)
 
@@ -147,6 +158,15 @@ class Queue:
     async def renew(self, claim: Claim) -> bool:
         """Restarts the claim's timeout. False if the task is no longer this consumer's."""
         return bool(await self._renew(keys=[STREAM], args=[GROUP, claim.consumer, claim.message_id]))
+
+    async def hand_back(self, claim: Claim) -> bool:
+        """Gives an unfinished task back at once, for a worker that is shutting down.
+
+        It goes back as a new message: a clean shutdown says nothing against the task, so it
+        counts neither as an attempt nor as a delivery.
+        """
+        args = [GROUP, claim.consumer, claim.message_id, claim.task.model_dump_json()]
+        return bool(await self._hand_back(keys=[STREAM], args=args))
 
     async def done(self, claim: Claim) -> None:
         t = claim.task

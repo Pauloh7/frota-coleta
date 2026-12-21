@@ -18,9 +18,11 @@ import argparse
 import asyncio
 import json
 import logging
+import signal
 import sys
 import threading
 import time
+from contextlib import suppress
 from pathlib import Path
 
 from prometheus_client import start_http_server
@@ -56,10 +58,13 @@ async def _seed(config: Config, source: str, params: dict[str, str]) -> None:
 async def _worker(config: Config, until_empty: bool) -> None:
     if config.metrics_port:
         start_http_server(config.metrics_port)
+    stop = asyncio.Event()
+    with suppress(NotImplementedError):  # Windows has no signal handlers in the event loop
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
     r = _redis(config)
     fetcher = HttpFetcher(config.timeout_s)
     try:
-        await run(r, fetcher, config, until_empty=until_empty)
+        await run(r, fetcher, config, until_empty=until_empty, stop=stop)
     finally:
         await fetcher.close()
         await r.aclose()
