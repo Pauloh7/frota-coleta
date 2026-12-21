@@ -19,10 +19,13 @@ How the proof of completeness is built from the results:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from ..fetcher import Response
 from ..tasks import Task
+
+if TYPE_CHECKING:
+    from ..browser import PacedPage
 
 
 class ReadError(Exception):
@@ -72,7 +75,18 @@ class Source(Protocol):
     # The least time between two requests to its site, whatever the fleet was configured with: any
     # worker on the queue may get its tasks, including one set up to hammer the local target site.
     min_interval_ms: int
+    # The kinds of task whose page only exists in a browser. Any other goes over plain HTTP. A
+    # source that has some is a `BrowserSource`.
+    browser_kinds: frozenset[str]
 
     def seed(self, run: str, **params: str) -> list[Task]: ...
 
     def read(self, task: Task, response: Response) -> ReadResult: ...
+
+
+class BrowserSource(Source, Protocol):
+    browser_options: dict[str, Any]  # of Playwright's new_context: locale, time zone
+
+    async def browse(self, task: Task, page: PacedPage) -> Response:
+        """What to do on the page. It only gathers what `read` needs, and decides nothing."""
+        ...

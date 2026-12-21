@@ -28,11 +28,16 @@ spec:
             - { name: FLEET_CONCURRENCY, value: "4" }
             - { name: FLEET_DOMAIN_INTERVAL_MS, value: "10" }
             - { name: FLEET_SHUTDOWN_GRACE_S, value: "20" }
+            # Optional: kubectl -n fleet create secret generic proxies --from-literal=urls=...
+            - name: FLEET_PROXIES
+              valueFrom: { secretKeyRef: { name: proxies, key: urls, optional: true } }
           ports: [{ name: metrics, containerPort: 9100 }]
           resources:
             requests: { cpu: 100m, memory: 96Mi }
-            limits: { memory: 512Mi } # a PDF edition is read whole in memory
+            limits: { memory: 768Mi } # a PDF edition is read whole in memory, and Chromium may be open
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }] # Chromium's profile and downloads
+      volumes: [{ name: tmp, emptyDir: { sizeLimit: 512Mi } }]

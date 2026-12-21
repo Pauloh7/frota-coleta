@@ -2,7 +2,8 @@
 
 # Tests
 
-`pytest -n 4`: 138 tests, about 20 s (21/12/2026). They use an in-memory Redis. With
+`pytest -n 5`: 239 tests, about 40 s (21/12/2026). They use an in-memory Redis, and the ones with a
+browser need `playwright install --only-shell chromium`. With
 `TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
 **erased** before each test. [CI](../.github/workflows/ci.yml) does both, and also starts the
 fleet on compose with faults switched on and on a kind cluster with KEDA, and requires an
@@ -35,6 +36,19 @@ fleet on compose with faults switched on and on a kind cluster with KEDA, and re
   recorded, as the file explains. It ends `ok` with one request per page. A code only in the
   PDF, or missing from it, is `suspect`. A card missing on page 2, a 404 on page 2, an entity
   that is down and an empty message with other wording never end `ok`.
+- **North Carolina** ([`tests/test_ncevp.py`](../tests/test_ncevp.py)): pages and spreadsheet recorded
+  on 21/12/2026, and mutations of them: first, middle and last row removed from each page; each cell
+  of the first, middle and last row empty; renamed columns; a page skipped, repeated or not walked; the
+  count missing, still updating or changing on the way; a row missing from the spreadsheet or only
+  there; each field of the detail missing, even the optional ones; the 200 for an id that does not exist.
+- **Browser** ([`tests/test_browser.py`](../tests/test_browser.py)): real Chromium against a
+  [stand-in for that portal](../tests/fake_evp.py). A 429 at any step pauses the fleet without waiting
+  for the step to time out; a 403 is not insisted on; rows that move make the walk start over; a lost
+  row never ends `ok`; every step waits for its turn; the details never open the browser.
+- **Proxies** ([`tests/test_proxies.py`](../tests/test_proxies.py)), with small ones on the machine:
+  every request goes through them, the browser's too; a dead one is put aside; with all of them down
+  the site gets nothing; more proxies do not raise the pace; the credentials are in no log, verdict nor
+  Redis key.
 - **Database** ([`tests/test_storage.py`](../tests/test_storage.py)), on SQLite here and on MySQL
   with `TEST_DATABASE_URL`, whose fleet tables are **dropped**: the migrations create exactly
   the models; a collected run comes back identical, and storing it again adds nothing; a

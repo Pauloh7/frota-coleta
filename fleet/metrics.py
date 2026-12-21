@@ -29,6 +29,17 @@ PACING_WAIT = Histogram(
     ["domain"],
     buckets=(0, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10),
 )
+PROXY_REQUESTS = Counter(
+    "fleet_proxy_requests_total",
+    "Requests (or browser sessions) that left through each proxy, by result (ok, failed)",
+    ["proxy", "result"],
+)
+BROWSER_SESSION = Histogram(
+    "fleet_browser_session_seconds",
+    "Duration of each browser session, turns waited for included",
+    ["source"],
+    buckets=(1, 2.5, 5, 10, 30, 60, 120, 300, 600),
+)
 PENDING = Gauge("fleet_queue_pending", "Tasks left across the whole fleet (stream + scheduled)")
 INTERVAL = Gauge(
     "fleet_domain_interval_seconds", "Current adaptive interval between requests to the domain", ["domain"]

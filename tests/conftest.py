@@ -40,9 +40,8 @@ def engine(tmp_path):
 
 
 @contextmanager
-def target_site(count: int, faults: Faults | None = None, seed: int = 7):
-    """Starts the target site on a free port and yields (base url, app)."""
-    app = create_app(count=count, seed=seed, faults=faults or Faults())
+def serve(app):
+    """Runs the app on a free port and yields its base URL."""
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
@@ -50,7 +49,15 @@ def target_site(count: int, faults: Faults | None = None, seed: int = 7):
         time.sleep(0.02)
     port = server.servers[0].sockets[0].getsockname()[1]
     try:
-        yield f"http://127.0.0.1:{port}", app
+        yield f"http://127.0.0.1:{port}"
     finally:
         server.should_exit = True
         thread.join(timeout=5)
+
+
+@contextmanager
+def target_site(count: int, faults: Faults | None = None, seed: int = 7):
+    """Starts the target site on a free port and yields (base url, app)."""
+    app = create_app(count=count, seed=seed, faults=faults or Faults())
+    with serve(app) as base:
+        yield base, app

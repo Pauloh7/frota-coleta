@@ -2,6 +2,7 @@
 
 python -m fleet seed notices http://localhost:8001/notices      creates a run
 python -m fleet seed sigpub --association amupe --day 2026-12-17
+python -m fleet seed ncevp                                      open solicitations, North Carolina
 python -m fleet worker [--until-empty]                          runs a worker
 python -m fleet verify <run> [--out items.jsonl]
 python -m fleet requeue-dead <run> [--only UnknownStructure]    tries the dead tasks again
@@ -40,8 +41,10 @@ from redis.asyncio import Redis
 from sqlalchemy import Engine, create_engine
 
 from . import archive, daily, state, storage
+from .browser import Browser
 from .config import Config
 from .fetcher import HttpFetcher
+from .proxies import ProxyPool
 from .queue import Queue, run_key
 from .sources import SOURCES
 from .state import GOOD_STATUSES
@@ -60,6 +63,14 @@ def _engine(config: Config) -> Engine:
     if not config.database_url:
         sys.exit("FLEET_DATABASE_URL is not set")
     return create_engine(config.database_url)
+
+
+def _proxies(config: Config, redis: Redis) -> ProxyPool | None:
+    if not config.proxies:
+        return None
+    pool = ProxyPool(redis, list(config.proxies), config.proxy_cooldown_s, config.max_proxy_cooldown_s)
+    log.info("going out through %d proxies", len(pool.proxies))
+    return pool
 
 
 async def _purge(config: Config, queue: Queue) -> None:
@@ -112,10 +123,13 @@ async def _worker(config: Config, until_empty: bool) -> None:
     with suppress(NotImplementedError):  # Windows has no signal handlers in the event loop
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
     r = _redis(config)
-    fetcher = HttpFetcher(config.timeout_s)
+    proxies = _proxies(config, r)
+    fetcher = HttpFetcher(config.timeout_s, proxies=proxies)
+    browser = Browser(config.browser_timeout_s, config.browser_sessions, proxies)
     try:
-        await run(r, fetcher, config, until_empty=until_empty, stop=stop)
+        await run(r, fetcher, config, until_empty=until_empty, stop=stop, browser=browser)
     finally:
+        await browser.close()
         await fetcher.close()
         await r.aclose()
 
@@ -130,7 +144,7 @@ async def _daily(config: Config, args: argparse.Namespace, until: date) -> int:
     with suppress(NotImplementedError):  # Windows has no signal handlers in the event loop
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
     r = _redis(config)
-    fetcher = HttpFetcher(config.timeout_s)
+    fetcher = HttpFetcher(config.timeout_s, proxies=_proxies(config, r))
     try:
         await _purge(config, Queue(r))
         results = await daily.collect(
@@ -230,6 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     sp = seed_sources.add_parser("sigpub", help="a SIGPub gazette (diariomunicipal.com.br)")
     sp.add_argument("--association", required=True, help="e.g. amupe")
     sp.add_argument("--day", required=True, help="YYYY-MM-DD")
+    seed_sources.add_parser("ncevp", help="the open solicitations of North Carolina (evp.nc.gov)")
     w = sub.add_parser("worker", help="run a worker")
     w.add_argument("--until-empty", action="store_true", help="exit when the queue is empty")
     v = sub.add_parser("verify", help="print the run's verdict; exit code 0 only for ok/confirmed_empty")
@@ -269,7 +284,11 @@ def main(argv: list[str] | None = None) -> int:
 
     config = Config.from_env()
     if args.command == "seed":
-        params = {"url": args.url} if args.source == "notices" else {"association": args.association, "day": args.day}
+        params = {
+            "notices": lambda: {"url": args.url},
+            "sigpub": lambda: {"association": args.association, "day": args.day},
+            "ncevp": lambda: {"status": "open"},
+        }[args.source]()
         asyncio.run(_seed(config, args.source, params))
         return 0
     if args.command == "worker":

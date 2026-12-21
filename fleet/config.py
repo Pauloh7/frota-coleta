@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 def _int(name: str, default: int) -> int:
@@ -46,6 +46,16 @@ class Config:
     database_url: str = ""
     concurrency: int = 8
     timeout_s: float = 20.0
+    # For the pages that need a browser: how long each step may take, and how many sessions of
+    # Chromium a worker may have open at a time.
+    browser_timeout_s: float = 30.0
+    browser_sessions: int = 1
+    # scheme://user:password@host:port, separated by commas or spaces. Empty = straight out.
+    # Not in the repr, because of the passwords.
+    proxies: tuple[str, ...] = field(default=(), repr=False)
+    # A proxy that fails is not used for this long, doubling on each failure in a row.
+    proxy_cooldown_s: float = 30.0
+    max_proxy_cooldown_s: float = 900.0
     metrics_port: int = 0  # 0 = do not expose /metrics
 
     @classmethod
@@ -67,5 +77,10 @@ class Config:
             database_url=os.environ.get("FLEET_DATABASE_URL", cls.database_url),
             concurrency=_int("FLEET_CONCURRENCY", cls.concurrency),
             timeout_s=_float("FLEET_TIMEOUT_S", cls.timeout_s),
+            browser_timeout_s=_float("FLEET_BROWSER_TIMEOUT_S", cls.browser_timeout_s),
+            browser_sessions=_int("FLEET_BROWSER_SESSIONS", cls.browser_sessions),
+            proxies=tuple(os.environ.get("FLEET_PROXIES", "").replace(",", " ").split()),
+            proxy_cooldown_s=_float("FLEET_PROXY_COOLDOWN_S", cls.proxy_cooldown_s),
+            max_proxy_cooldown_s=_float("FLEET_MAX_PROXY_COOLDOWN_S", cls.max_proxy_cooldown_s),
             metrics_port=_int("FLEET_METRICS_PORT", cls.metrics_port),
         )

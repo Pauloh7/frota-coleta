@@ -92,4 +92,4 @@ começando com um pedido a cada 6 s. Veredito `ok`, com anunciado = listado = de
 veredito, os horários e as contagens de linhas do banco estão em
 [`examples/verdict_amupe_2026-12-18.json`](../../examples/verdict_amupe_2026-12-18.json). A primeira
 coleta no GitHub Actions foi [iniciada à mão](https://github.com/Pauloh7/scraping-fleet/actions/runs/50882971890)
-no mesmo dia.
+no mesmo dia: 20/12 e 19/12/2026, um domingo e um sábado, os dois `confirmed_empty`, em 65 minutos.

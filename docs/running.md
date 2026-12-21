@@ -7,8 +7,12 @@
 ```
 python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"
 .venv/Scripts/python -m fleet demo --workers 4 --faults '{"p_5xx": 0.1, "p_truncate": 0.3}'
+.venv/Scripts/playwright install --only-shell chromium
 .venv/Scripts/python -m pytest
 ```
+
+Only the tests with a browser and the [North Carolina source](ncevp.md) need Chromium. The Docker image
+brings it.
 
 **A real fleet** (Redis, target site, 3 workers in separate processes, Prometheus and Grafana):
 
@@ -35,6 +39,10 @@ docker compose run --rm --no-deps worker python -m fleet requeue-dead <run> --on
 
 Seeding a run deletes from Redis the finished ones seeded or requeued more than 7 days ago
 (`FLEET_RUN_TTL_S`), so store them in the database (below) or export them with `verify --out`.
+
+To go out through proxies, set `FLEET_PROXIES` before `docker compose up`
+([how they are used](ncevp.md#leaving-through-proxies)). On Kubernetes it comes from an optional secret:
+`kubectl -n fleet create secret generic proxies --from-literal=urls=...`.
 
 ## Finished runs in a database
 

@@ -12,7 +12,8 @@
                         ▲          ▲          ▲
                      worker     worker     worker  ── /metrics ──▶ Prometheus ──▶ Grafana
                         │          │          │
-                        └──────────┴──────────┴──▶ site (curl_cffi, Chrome TLS fingerprint)
+                        └──────────┴──────────┴──▶ site (curl_cffi with Chrome's TLS fingerprint,
+                                                    or Chromium when the source asks for it)
 ```
 
 - **Queue** ([`fleet/queue.py`](../fleet/queue.py)): a task only leaves the stream
@@ -45,7 +46,7 @@
   `FLEET_PAUSE_429_S` (30 s by default) and doubles on each 429 in a row. The reason is in
   [the limit of the real site](sigpub.md#the-site-limits-by-volume-and-answers-429-without-a-delay).
 - **Sources** ([`fleet/sources/`](../fleet/sources/)): each source says how to seed a run and
-  how to read each kind of task. Reading returns the new tasks, the totals the page
+  how to read each kind of task, and which kinds need [a browser](ncevp.md). Reading returns the new tasks, the totals the page
   announced per group, the ids listed, the items and, when there is one, an independent
   check.
 - **Target site reader** ([`fleet/sources/notices.py`](../fleet/sources/notices.py)):

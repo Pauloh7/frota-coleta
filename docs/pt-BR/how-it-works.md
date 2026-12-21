@@ -12,7 +12,8 @@
                         ▲          ▲          ▲
                      worker     worker     worker  ── /metrics ──▶ Prometheus ──▶ Grafana
                         │          │          │
-                        └──────────┴──────────┴──▶ site (curl_cffi, impressão TLS de Chrome)
+                        └──────────┴──────────┴──▶ site (curl_cffi com a impressão TLS do Chrome,
+                                                    ou Chromium quando a fonte pede)
 ```
 
 - **Fila** ([`fleet/queue.py`](../../fleet/queue.py)): a tarefa só sai do stream (`XACK` +
@@ -45,7 +46,8 @@
   `FLEET_PAUSE_429_S` (30 s por padrão) e dobra a cada 429 seguido. O motivo está
   no [limite do site real](sigpub.md#o-site-limita-por-volume-e-responde-429-sem-prazo).
 - **Fontes** ([`fleet/sources/`](../../fleet/sources/)): cada fonte diz como semear uma
-  execução e como ler cada tipo de tarefa. A leitura devolve as tarefas novas, os totais
+  execução, como ler cada tipo de tarefa e quais precisam de
+  [um navegador](ncevp.md). A leitura devolve as tarefas novas, os totais
   que a página anunciou por grupo, os ids listados, os itens e, se houver, uma
   conferência independente.
 - **Leitura do site-alvo** ([`fleet/sources/notices.py`](../../fleet/sources/notices.py)):

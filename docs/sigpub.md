@@ -95,4 +95,4 @@ equal to the 606 codes in the PDFs of the day's 2 editions, no dead task and no 
 verdict, the times and the row counts of the database are in
 [`examples/verdict_amupe_2026-12-18.json`](../examples/verdict_amupe_2026-12-18.json). The first
 collection on GitHub Actions was [started by hand](https://github.com/Pauloh7/scraping-fleet/actions/runs/50882971890)
-on the same day.
+on the same day: 20/12 and 19/12/2026, a Sunday and a Saturday, both `confirmed_empty`, in 65 minutes.
