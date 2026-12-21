@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 include = ["fleet*", "target_site*"]
 
 [project]
-name = "frota-coleta"
+name = "scraping-fleet"
 version = "0.1.0"
 description = "Distributed scraping that proves it got everything: Redis Streams queue, async workers, per-domain adaptive pacing and a completeness verdict."
 requires-python = ">=3.12"

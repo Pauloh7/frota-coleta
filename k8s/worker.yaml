@@ -21,7 +21,7 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 1000 }
       containers:
         - name: worker
-          image: frota-coleta
+          image: scraping-fleet
           env:
             - { name: FLEET_REDIS_URL, value: "redis://redis:6379/0" }
             - { name: FLEET_METRICS_PORT, value: "9100" }

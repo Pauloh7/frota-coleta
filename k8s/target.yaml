@@ -22,7 +22,7 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 1000 }
       containers:
         - name: target
-          image: frota-coleta
+          image: scraping-fleet
           command: [python, -m, uvicorn, "target_site.app:app", --host, 0.0.0.0, --port, "8001", --log-level, warning]
           env:
             - { name: TARGET_COUNT, value: "1234" }

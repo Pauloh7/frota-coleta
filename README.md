@@ -1,6 +1,6 @@
-# frota-coleta
+# scraping-fleet
 
-[![CI](https://github.com/Pauloh7/frota-coleta/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Pauloh7/frota-coleta/actions/workflows/ci.yml)
+[![CI](https://github.com/Pauloh7/scraping-fleet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Pauloh7/scraping-fleet/actions/workflows/ci.yml)
 
 **English** · [Português](README.pt-BR.md)
 
@@ -249,7 +249,7 @@ are: none without work, one for every 50 tasks left, 8 at most. With Docker, `ku
 
 ```
 kind create cluster
-docker build -t frota-coleta:local . && kind load docker-image frota-coleta:local
+docker build -t scraping-fleet:local . && kind load docker-image scraping-fleet:local
 kubectl apply --server-side -f https://github.com/kedacore/keda/releases/download/v2.21.2/keda-2.21.2.yaml
 kubectl -n keda wait --for=condition=Available deployment --all --timeout=180s
 kubectl apply -k k8s
@@ -285,7 +285,7 @@ notices, 500 ms per response, 4 tasks at a time per worker, and faults
 ## Measured on 20/12/2026
 
 Windows 11, Docker Desktop 29.7.2, Python 3.12. These runs used commit
-[`c76b4ea`](https://github.com/Pauloh7/frota-coleta/commit/c76b4ea), before the code was
+[`c76b4ea`](https://github.com/Pauloh7/scraping-fleet/commit/c76b4ea), before the code was
 translated to English; the class, status and field names below are the current ones.
 
 **AMUPE gazette, day 17/12/2026** (run `20261220T202624Z-5623`, from 17:26 to 19:37
