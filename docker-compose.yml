@@ -14,6 +14,8 @@ services:
   worker:
     build: .
     depends_on: [redis, target]
+    restart: unless-stopped  # a worker exits when Redis goes away
+    stop_grace_period: 30s  # longer than FLEET_SHUTDOWN_GRACE_S
     environment:
       FLEET_REDIS_URL: redis://redis:6379/0
       FLEET_METRICS_PORT: "9100"

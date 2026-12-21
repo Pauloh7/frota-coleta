@@ -16,6 +16,9 @@ Outcomes of a task:
 An exception in our own code counts as an attempt, so a bug ends up as a dead task with the
 exception as its reason. A task that takes the worker process down with it never gets that
 far: it dies after `max_deliveries`.
+
+Shutdown (SIGTERM, when an autoscaler removes the worker): it claims nothing new, has
+`shutdown_grace_s` to finish what it is doing, and hands the rest back to the queue.
 """
 
 from __future__ import annotations
@@ -83,6 +86,7 @@ class Worker:
         self.queue = queue
         self.fetcher = fetcher
         self.config = config
+        self.in_progress: set[asyncio.Task[str]] = set()
 
     def _backoff(self, attempts: int) -> float:
         base = min(self.config.backoff_max_s, self.config.backoff_base_s * 2**attempts)
@@ -215,12 +219,22 @@ class Worker:
                 if until_empty and pending == 0:
                     return
                 continue
+            if stop.is_set():  # it arrived while this loop was already leaving
+                await self.queue.hand_back(claim)
+                return
+            work = asyncio.create_task(self.process(claim))
+            self.in_progress.add(work)
             try:
-                await self.process(claim)
+                await work
+            except asyncio.CancelledError:
+                await self.queue.hand_back(claim)
+                raise
             except RedisError:
                 # The outcome could not be recorded: the task stays claimed and a worker recovers
                 # it after the claim timeout. It neither turns into a success nor disappears.
                 log.exception("Redis error at %s", claim.task.url)
+            finally:
+                self.in_progress.discard(work)
 
 
 async def run(
@@ -236,4 +250,23 @@ async def run(
     worker = Worker(redis, queue, fetcher, config)
     stop = stop or asyncio.Event()
     base = name or f"{socket.gethostname()}-{os.getpid()}"
-    await asyncio.gather(*(worker.loop(f"{base}-{i}", until_empty, stop) for i in range(config.concurrency)))
+    loops = [asyncio.create_task(worker.loop(f"{base}-{i}", until_empty, stop)) for i in range(config.concurrency)]
+
+    async def cancel_late() -> None:
+        # Only the work, never a loop waiting on the queue: Redis could still deliver a task to
+        # it after the cancellation, and nobody would know.
+        await stop.wait()
+        await asyncio.sleep(config.shutdown_grace_s)
+        for work in list(worker.in_progress):
+            work.cancel()
+
+    stopper = asyncio.create_task(cancel_late())
+    try:
+        finished, _ = await asyncio.wait(loops, return_when=asyncio.FIRST_EXCEPTION)
+        for task in finished:
+            if not task.cancelled():
+                task.result()  # raises what broke the loop, if anything did
+    finally:
+        for task in (stopper, *loops):
+            task.cancel()
+        await asyncio.gather(stopper, *loops, return_exceptions=True)

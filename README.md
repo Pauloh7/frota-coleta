@@ -50,6 +50,9 @@ data if it was read in full, and whatever was not is recorded with its reason.
   without using up an attempt, up to `FLEET_MAX_DEFERRALS`. An exception in our own code
   counts as an attempt and ends as a dead task with the exception as its reason. A task that
   takes down every worker that picks it up is given up on after `FLEET_MAX_DELIVERIES`.
+- **Shutdown**: on SIGTERM a worker takes nothing new, has `FLEET_SHUTDOWN_GRACE_S` to finish
+  what it is doing, and hands the rest back to the queue at once, without using up an
+  attempt. So removing workers does not cost work.
 - **Pacing** ([`fleet/pacing.py`](fleet/pacing.py)): before each request the worker must
   take the key `fleet:pace:{domain}` with `SET NX PX`. Only one worker gets it per interval,
   across the whole fleet. The interval adapts by itself (AIMD):
@@ -190,6 +193,47 @@ docker compose run --rm --no-deps worker python -m fleet requeue-dead <run> --on
 Seeding a run deletes from Redis the finished ones seeded or requeued more than 7 days ago
 (`FLEET_RUN_TTL_S`), so export with `verify --out` what you want to keep.
 
+## On Kubernetes, scaling with the queue
+
+[`k8s/`](k8s/) runs the fleet with [KEDA](https://keda.sh) deciding how many workers there
+are: none without work, one for every 50 tasks left, 8 at most. With Docker, `kubectl` and
+[kind](https://kind.sigs.k8s.io):
+
+```
+kind create cluster
+docker build -t frota-coleta:local . && kind load docker-image frota-coleta:local
+kubectl apply --server-side -f https://github.com/kedacore/keda/releases/download/v2.21.2/keda-2.21.2.yaml
+kubectl -n keda wait --for=condition=Available deployment --all --timeout=180s
+kubectl apply -k k8s
+k8s/smoke.sh
+```
+
+[`k8s/smoke.sh`](k8s/smoke.sh) seeds a run with zero workers and requires more than one at
+some point, an `ok` verdict, and zero again at the end. [`k8s/fleet.sh`](k8s/fleet.sh) runs
+any fleet command inside the cluster: `k8s/fleet.sh verify <run>`.
+
+Two things the scaling depends on:
+- **Two triggers, not one.** `XLEN` counts the tasks waiting and in progress, but not the
+  retries waiting for their time, which are in `fleet:scheduled`. Only a worker moves them
+  back. Scaling by `XLEN` alone, a run whose last tasks are all waiting (a 429 with a long
+  pause, for example) goes to zero workers and never finishes. A second trigger counts them.
+- **More workers do not go faster than the site allows.** The pace is per domain, for the
+  whole fleet. They help when the time goes into waiting for slow responses or into reading,
+  not when the pace is the limit, as on the AMUPE gazette.
+
+Measured on 21/12/2026 on a one-node k3s 1.34.1 in Docker (Windows 11), KEDA 2.21.2: 1,234
+notices, 500 ms per response, 4 tasks at a time per worker, and faults
+`{"p_5xx": 0.05, "p_truncate": 0.2, "p_block": 0.03}`. Every run that finished was `ok` with
+1,234 of 1,234.
+
+| | |
+|---|---|
+| From 0 to 8 workers (1 at 2 s, 5 at 18 s, 8 at 33 s) | 52 s, and back to zero 25 s later |
+| The same with `maxReplicaCount: 1` | 189 s |
+| 6 worker pods deleted during the run | `ok`; the site served each of the 1,234 details once |
+| Only a retry due in 45 s left, both triggers | the worker waited for it and the run finished, in 93 s |
+| The same with the `XLEN` trigger alone | zero workers; the retry was still waiting at 100 s, when the test stopped |
+
 ## Measured on 20/12/2026
 
 Windows 11, Docker Desktop 29.7.2, Python 3.12. These runs used commit
@@ -243,10 +287,11 @@ own test in [`tests/test_queue.py`](tests/test_queue.py).
 
 ## Tests
 
-`pytest -n 4`: 108 tests, about 15 s (21/12/2026). They use an in-memory Redis. With
+`pytest -n 4`: 110 tests, about 15 s (21/12/2026). They use an in-memory Redis. With
 `TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
 **erased** before each test. [CI](.github/workflows/ci.yml) does both, and also starts the
-fleet on compose with faults switched on and requires an `ok` verdict.
+fleet on compose with faults switched on and on a kind cluster with KEDA, and requires an
+`ok` verdict in both.
 
 - **Target site reader** ([`tests/test_notices.py`](tests/test_notices.py)): the HTML the
   site itself generates, and mutations of it. First, middle and last row removed; `td`
@@ -286,11 +331,12 @@ fleet on compose with faults switched on and requires an `ok` verdict.
   - A worker that dies holding the first page: `ok`, because the page is recovered.
   - A listed notice that returns 404: `incomplete`.
   - A site that answers 429 without `Retry-After` and bans whoever goes over the limit,
-    with all workers on the same IP: `ok` with `max_attempts` 2, and the 429s below half
-    of the good responses.
+    with all workers on the same IP: `ok` with `max_attempts` 2, and fewer 429s than
+    good responses.
   - Reading that takes longer than the claim timeout: `ok`, and the page is read once.
   - A bug in our code and a task that kills every worker: dead tasks, with their reasons.
   - Changed layout, then fixed: `requeue-dead` turns `incomplete` into `ok`.
+  - A worker told to stop finishes what it can, takes nothing new and hands back the rest.
   - Purging deletes every key of an old run and spares recent and unfinished ones.
 
 ## Next steps
@@ -298,16 +344,18 @@ fleet on compose with faults switched on and requires an `ok` verdict.
 1. **A browser only when needed:** a Playwright pool for the pages plain HTTP cannot read
    (a JavaScript challenge on the target site), with the reason for each escalation in the
    metrics.
-2. **Kubernetes:** manifests for kind/k3d and KEDA scaling the workers by the stream length.
-3. **OpenTelemetry:** one trace per task, from claim to completion.
+2. **OpenTelemetry:** one trace per task, from claim to completion.
+3. **A database:** the items of each run in PostgreSQL, with daily incremental runs.
 4. **Other SIGPub associations:** the same source serves other states (`--association`),
    but the edition labels and messages were only checked on AMUPE.
 
 ## Known limitations
 
-- If Redis goes away while a worker is claiming a task, the worker process exits with the
-  error, and compose does not restart it. If Redis comes back with its data, the task it held
-  comes back after the claim timeout.
+- If Redis goes away, the workers exit with the error and are restarted by compose or
+  Kubernetes until it is back. The run goes on from where it was only if Redis kept its data:
+  on Kubernetes it writes to a volume; on compose, only what its container saved.
+- The Kubernetes manifests have no Prometheus nor Grafana: the pods expose `/metrics` and
+  carry the usual scrape annotations, but nothing there reads them.
 - Reading the PDF of the 467-page edition takes about 42 s. The claim is renewed meanwhile
   (checked on 21/12/2026 with a 6 s timeout: read once, 562 codes), but the edition is only
   checked after that.

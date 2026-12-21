@@ -1,0 +1,38 @@
+# No `replicas` here: KEDA owns the number (scaledobject.yaml), and applying this file again
+# must not reset it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  selector:
+    matchLabels: { app: worker }
+  template:
+    metadata:
+      labels: { app: worker }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+    spec:
+      automountServiceAccountToken: false
+      # On scale-down the worker gets SIGTERM, finishes what it can in FLEET_SHUTDOWN_GRACE_S
+      # and hands the rest back to the queue. This must be longer than that.
+      terminationGracePeriodSeconds: 30
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: worker
+          image: frota-coleta
+          env:
+            - { name: FLEET_REDIS_URL, value: "redis://redis:6379/0" }
+            - { name: FLEET_METRICS_PORT, value: "9100" }
+            - { name: FLEET_CONCURRENCY, value: "4" }
+            - { name: FLEET_DOMAIN_INTERVAL_MS, value: "10" }
+            - { name: FLEET_SHUTDOWN_GRACE_S, value: "20" }
+          ports: [{ name: metrics, containerPort: 9100 }]
+          resources:
+            requests: { cpu: 100m, memory: 96Mi }
+            limits: { memory: 512Mi } # a PDF edition is read whole in memory
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

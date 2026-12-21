@@ -59,3 +59,32 @@ jobs:
           docker compose run --rm --no-deps -T worker python -m fleet verify "$run"
       - if: always()
         run: docker compose logs --tail 200
+
+  kubernetes:
+    name: Autoscaling on Kubernetes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KEDA: https://github.com/kedacore/keda/releases/download/v2.21.2/keda-2.21.2.yaml
+    steps:
+      - uses: actions/checkout@v7
+      - run: kind create cluster --wait 90s
+      - run: docker build -t frota-coleta:local . && kind load docker-image frota-coleta:local
+      - name: Install KEDA
+        run: |
+          kubectl apply --server-side -f "$KEDA"
+          kubectl -n keda wait --for=condition=Available deployment --all --timeout=180s
+      - name: Deploy
+        run: |
+          kubectl apply -k k8s
+          kubectl -n fleet rollout status statefulset/redis --timeout=120s
+          kubectl -n fleet rollout status deployment/target --timeout=120s
+          kubectl -n fleet wait --for=condition=Ready scaledobject/worker --timeout=60s
+      - name: From zero workers to several, an ok verdict, and back to zero
+        run: k8s/smoke.sh
+      - if: failure()
+        run: |
+          kubectl -n fleet get scaledobject,hpa,pods
+          kubectl -n fleet get events --sort-by=.lastTimestamp | tail -40
+          kubectl -n fleet logs -l app=worker --tail 50 --prefix
+          kubectl -n keda logs deployment/keda-operator --tail 50

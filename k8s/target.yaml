@@ -1,0 +1,38 @@
+# The local target site, so the cluster can be tried without pushing anyone's site.
+apiVersion: v1
+kind: Service
+metadata:
+  name: target
+spec:
+  selector: { app: target }
+  ports: [{ port: 8001 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: target
+spec:
+  selector:
+    matchLabels: { app: target }
+  template:
+    metadata:
+      labels: { app: target }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: target
+          image: frota-coleta
+          command: [python, -m, uvicorn, "target_site.app:app", --host, 0.0.0.0, --port, "8001", --log-level, warning]
+          env:
+            - { name: TARGET_COUNT, value: "1234" }
+            # A slow site: the workers spend their time waiting for it, so more workers go faster.
+            - { name: TARGET_FAULTS, value: '{"latency_ms": 500, "p_5xx": 0.05, "p_truncate": 0.2, "p_block": 0.03}' }
+          ports: [{ containerPort: 8001 }]
+          readinessProbe:
+            httpGet: { path: /_state, port: 8001 }
+            periodSeconds: 2
+          resources:
+            requests: { cpu: 100m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
