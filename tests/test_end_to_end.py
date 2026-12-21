@@ -10,7 +10,7 @@ import asyncio
 import time
 from decimal import Decimal
 
-from fleet import state
+from fleet import metrics, state
 from fleet.config import Config
 from fleet.fetcher import HttpFetcher
 from fleet.queue import RUNS, Queue
@@ -280,3 +280,23 @@ async def test_shutdown_lets_the_task_in_progress_finish(redis, monkeypatch):
     v = await state.verdict(redis, queue, run_id)
     assert app.state.counts == {"listing": 1}  # it took nothing new
     assert (v["listed"], v["open_tasks"]) == (20, 20)  # and the listing it had was recorded
+
+
+async def test_the_pending_metric_follows_the_queue_while_the_workers_are_busy(redis, monkeypatch):
+    # The dashboard showed 1 during a whole run with thousands of tasks left (21/12/2026): only
+    # an idle worker set the number.
+    monkeypatch.setattr("fleet.worker.PENDING_S", 0.02)
+    seen: list[float] = []
+
+    async def watch():
+        while True:
+            seen.append(metrics.PENDING._value.get())
+            await asyncio.sleep(0.01)
+
+    with target_site(130) as (base, _):
+        watching = asyncio.create_task(watch())
+        v = await collect(redis, base)
+        watching.cancel()
+    assert v["status"] == "ok", v
+    assert max(seen) > 50
+    assert metrics.PENDING._value.get() == 0

@@ -1,0 +1,75 @@
+{
+  "what": "The same run on the test site, before and after `python -m fleet requeue-dead 20261221T202017Z-2bcf`: output of `fleet verify`.",
+  "site": {
+    "notices": 6000,
+    "faults": {
+      "p_5xx": 0.05,
+      "p_truncate": 0.2,
+      "p_block": 0.03,
+      "rate_limit_rps": 30
+    }
+  },
+  "before": {
+    "run": "20261221T202017Z-2bcf",
+    "status": "incomplete",
+    "reason": "1 groups where listed differs from announced; 1 dead tasks",
+    "source": "notices",
+    "params": {
+      "url": "http://target:8001/notices"
+    },
+    "created_at": "2026-12-21T20:20:17+00:00",
+    "groups": 1,
+    "announced_total": 6000,
+    "listed": 5980,
+    "detailed": 5980,
+    "groups_without_total": [],
+    "mismatched_groups": {
+      "notices": [
+        6000,
+        5980
+      ]
+    },
+    "missing_detail": [],
+    "details_not_listed": [],
+    "checks": {
+      "expected": 0,
+      "read": 0,
+      "ids": 0
+    },
+    "in_check_not_in_listing": [],
+    "in_listing_not_in_check": [],
+    "open_tasks": 0,
+    "dead_tasks": 1,
+    "dead_by_reason": {
+      "IncompletePage (after 5 attempts)": 1
+    }
+  },
+  "after": {
+    "run": "20261221T202017Z-2bcf",
+    "status": "ok",
+    "reason": "announced = listed = detailed = 6000 in 1 groups",
+    "source": "notices",
+    "params": {
+      "url": "http://target:8001/notices"
+    },
+    "created_at": "2026-12-21T20:20:17+00:00",
+    "groups": 1,
+    "announced_total": 6000,
+    "listed": 6000,
+    "detailed": 6000,
+    "groups_without_total": [],
+    "mismatched_groups": {},
+    "missing_detail": [],
+    "details_not_listed": [],
+    "checks": {
+      "expected": 0,
+      "read": 0,
+      "ids": 0
+    },
+    "in_check_not_in_listing": [],
+    "in_listing_not_in_check": [],
+    "open_tasks": 0,
+    "dead_tasks": 0,
+    "dead_by_reason": {}
+  }
+}

@@ -1,0 +1,66 @@
+[← README](../README.md)
+
+# Tests
+
+`pytest -n 4`: 138 tests, about 20 s (21/12/2026). They use an in-memory Redis. With
+`TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
+**erased** before each test. [CI](../.github/workflows/ci.yml) does both, and also starts the
+fleet on compose with faults switched on and on a kind cluster with KEDA, and requires an
+`ok` verdict in both.
+
+- **Target site reader** ([`tests/test_notices.py`](../tests/test_notices.py)): the HTML the
+  site itself generates, and mutations of it. First, middle and last row removed; `td`
+  turned into `th`; with and without `<tbody>`; table class changed; summary missing;
+  broken link; totals that contradict each other; a loose "no notices" phrase and block
+  form on a page with results; each detail field empty and missing; amount and date out of
+  format. No mutation comes out as a page read with fewer notices.
+- **Queue and pacing** ([`tests/test_queue.py`](../tests/test_queue.py)): the same URL is not
+  published twice; a rescheduled task only comes back after its wait; a dead worker's task
+  goes to another; a renewed claim does not, and renewing never steals a task back;
+  workers releasing retries at the same time do not duplicate them; a requeued task comes
+  back whole, with a clean count; finishing the same task twice does not break the count;
+  pacing holds across workers; a 429 pauses the domain; 429s in a row lengthen the pause without
+  changing the pace; a burst of 429s counts once; the learned floor, kept while there are requests; without 429s, the
+  interval returns to the minimum.
+- **SIGPub** ([`tests/test_sigpub.py`](../tests/test_sigpub.py)): real pages of the AMUPE
+  gazette, downloaded on 20/12/2026 (search, one day's listing, a two-page listing, an
+  empty search, articles, the whole extraordinary PDF and 4 pages of the regular one), and
+  mutations of them: first, middle and last card removed; a card with another class; empty
+  code; another day; another entity; summary missing; empty message with other wording and
+  loose on a page with results; article body and footer missing; edition, day and code
+  that do not match; unknown edition labels.
+- **SIGPub, the whole chain** ([`tests/test_sigpub_end_to_end.py`](../tests/test_sigpub_end_to_end.py)):
+  the fleet collects one day offline from the recorded search pages: 193 entities, 30
+  articles and the edition. The article pages and the PDF are derived from what was
+  recorded, as the file explains. It ends `ok` with one request per page. A code only in the
+  PDF, or missing from it, is `suspect`. A card missing on page 2, a 404 on page 2, an entity
+  that is down and an empty message with other wording never end `ok`.
+- **Database** ([`tests/test_storage.py`](../tests/test_storage.py)), on SQLite here and on MySQL
+  with `TEST_DATABASE_URL`, whose fleet tables are **dropped**: the migrations create exactly
+  the models; a collected run comes back identical, and storing it again adds nothing; a
+  changed item gets a new version and the old run keeps its own; a wrong count and a failure
+  halfway leave nothing behind; four stores at the same time all succeed; an incomplete run
+  has no items until it is fixed; only the missing days are seeded.
+- **Daily collection** ([`tests/test_daily.py`](../tests/test_daily.py)), offline: only the missing
+  days, one after the other; a passing failure gets another round; a bad day is on record and is
+  given up on; out of time, it stops cleanly and the next call asks for nothing twice; no item is
+  left behind with `--verdicts-only`; the page says which days are missing.
+- **End to end** ([`tests/test_end_to_end.py`](../tests/test_end_to_end.py)): three workers
+  against the target site.
+  - Without faults and with transient faults: `ok`, and each item is compared field by
+    field with the data the site generated. The test also checks that the faults really
+    happened.
+  - Changed layout: `incomplete`.
+  - The metric of pending tasks follows the queue while every worker is busy.
+  - Permanent block: `error`.
+  - Empty site: `confirmed_empty`.
+  - A worker that dies holding the first page: `ok`, because the page is recovered.
+  - A listed notice that returns 404: `incomplete`.
+  - A site that answers 429 without `Retry-After` and bans whoever goes over the limit,
+    with all workers on the same IP: `ok` with `max_attempts` 2, and fewer 429s than
+    good responses.
+  - Reading that takes longer than the claim timeout: `ok`, and the page is read once.
+  - A bug in our code and a task that kills every worker: dead tasks, with their reasons.
+  - Changed layout, then fixed: `requeue-dead` turns `incomplete` into `ok`.
+  - A worker told to stop finishes what it can, takes nothing new and hands back the rest.
+  - Purging deletes every key of an old run and spares recent and unfinished ones.

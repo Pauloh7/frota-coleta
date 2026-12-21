@@ -46,6 +46,8 @@ from .tasks import Task
 
 log = logging.getLogger("fleet.worker")
 
+PENDING_S = 5  # between readings of the queue size for the metrics
+
 
 class Failure(Exception):
     def __init__(self, cls: str, detail: str, transient: bool, min_wait_s: float = 0.0, deferral: bool = False):
@@ -210,6 +212,13 @@ class Worker:
         await self.queue.done(claim)
         return "done"
 
+    async def report_pending(self) -> None:
+        """An idle worker reads the queue size anyway; a busy one would never tell it."""
+        while True:
+            with suppress(RedisError):
+                metrics.PENDING.set(await self.queue.pending())
+            await asyncio.sleep(PENDING_S)
+
     async def loop(self, consumer: str, until_empty: bool, stop: asyncio.Event) -> None:
         while not stop.is_set():
             await self.queue.release_scheduled()
@@ -262,12 +271,13 @@ async def run(
             work.cancel()
 
     stopper = asyncio.create_task(cancel_late())
+    reporter = asyncio.create_task(worker.report_pending())
     try:
         finished, _ = await asyncio.wait(loops, return_when=asyncio.FIRST_EXCEPTION)
         for task in finished:
             if not task.cancelled():
                 task.result()  # raises what broke the loop, if anything did
     finally:
-        for task in (stopper, *loops):
+        for task in (stopper, reporter, *loops):
             task.cancel()
-        await asyncio.gather(stopper, *loops, return_exceptions=True)
+        await asyncio.gather(stopper, reporter, *loops, return_exceptions=True)
