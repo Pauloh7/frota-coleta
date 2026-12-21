@@ -3,6 +3,21 @@ services:
     image: redis:7-alpine
     ports: ["6379:6379"]
 
+  mysql:
+    image: mysql:8.4
+    environment:  # local development only
+      MYSQL_DATABASE: fleet
+      MYSQL_USER: fleet
+      MYSQL_PASSWORD: fleet
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes: ["mysql-data:/var/lib/mysql"]
+    ports: ["127.0.0.1:3307:3306"]
+    healthcheck:
+      # Over TCP: while the image creates the database, it only answers on the socket.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ufleet", "-pfleet", "--silent"]
+      interval: 2s
+      retries: 60
+
   target:
     build: .
     command: ["python", "-m", "uvicorn", "target_site.app:app", "--host", "0.0.0.0", "--port", "8001", "--log-level", "warning"]
@@ -18,6 +33,7 @@ services:
     stop_grace_period: 30s  # longer than FLEET_SHUTDOWN_GRACE_S
     environment:
       FLEET_REDIS_URL: redis://redis:6379/0
+      FLEET_DATABASE_URL: "mysql+pymysql://fleet:fleet@mysql:3306/fleet?charset=utf8mb4"  # migrate, store, seed-missing
       FLEET_METRICS_PORT: "9100"
       FLEET_CONCURRENCY: "8"
       FLEET_DOMAIN_INTERVAL_MS: "${FLEET_DOMAIN_INTERVAL_MS:-10}"
@@ -37,3 +53,6 @@ services:
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
     volumes: ["./infra/grafana:/etc/grafana/provisioning:ro"]
     ports: ["3001:3000"]
+
+volumes:
+  mysql-data:

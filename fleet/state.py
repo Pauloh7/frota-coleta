@@ -26,6 +26,8 @@ from redis.asyncio import Redis
 from .queue import RUNS, Queue, run_key
 from .sources.base import ReadResult, Source
 
+GOOD_STATUSES = ("ok", "confirmed_empty")
+
 
 async def create_run(redis: Redis, queue: Queue, source: Source, **params: str) -> str:
     now = datetime.now(UTC)

@@ -5,6 +5,10 @@ python -m fleet seed sigpub --association amupe --day 2026-12-17
 python -m fleet worker [--until-empty]                          runs a worker
 python -m fleet verify <run> [--out items.jsonl]
 python -m fleet requeue-dead <run> [--only UnknownStructure]    tries the dead tasks again
+python -m fleet migrate                                         creates or updates the tables
+python -m fleet store [<run> ...]                               finished runs, Redis → database
+python -m fleet seed-missing sigpub --association amupe --since 2026-12-01 [--limit 1]
+                                                                days the database does not have
 python -m fleet demo [--workers 4] [--faults '{"p_5xx": 0.1}']
                                                                 everything in one process,
                                                                 with in-memory Redis
@@ -23,36 +27,77 @@ import sys
 import threading
 import time
 from contextlib import suppress
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from prometheus_client import start_http_server
 from redis.asyncio import Redis
+from sqlalchemy import Engine, create_engine
 
-from . import state
+from . import archive, state, storage
 from .config import Config
 from .fetcher import HttpFetcher
 from .queue import Queue, run_key
 from .sources import SOURCES
+from .state import GOOD_STATUSES
 from .worker import run
 
 log = logging.getLogger("fleet.cli")
 
-GOOD_STATUSES = ("ok", "confirmed_empty")
+BRASILIA = timezone(timedelta(hours=-3))  # no daylight saving time since 2019
 
 
 def _redis(config: Config) -> Redis:
     return Redis.from_url(config.redis_url, decode_responses=True)
 
 
+def _engine(config: Config) -> Engine:
+    if not config.database_url:
+        sys.exit("FLEET_DATABASE_URL is not set")
+    return create_engine(config.database_url)
+
+
+async def _purge(config: Config, queue: Queue) -> None:
+    purged = await queue.purge_runs(config.run_ttl_s)
+    if purged:
+        log.info("purged %d finished runs older than %g days", len(purged), config.run_ttl_s / 86400)
+
+
 async def _seed(config: Config, source: str, params: dict[str, str]) -> None:
     r = _redis(config)
     queue = Queue(r, config.claim_timeout_ms)
     await queue.setup()
-    purged = await queue.purge_runs(config.run_ttl_s)
-    if purged:
-        log.info("purged %d finished runs older than %g days", len(purged), config.run_ttl_s / 86400)
+    await _purge(config, queue)
     print(await state.create_run(r, queue, SOURCES[source], **params))
     await r.aclose()
+
+
+async def _seed_missing(config: Config, source: str, since: date, until: date, limit: int, **params: str) -> int:
+    r = _redis(config)
+    queue = Queue(r)
+    await queue.setup()
+    await _purge(config, queue)
+    seeded = await archive.seed_missing(r, _engine(config), source, since, until, limit, **params)
+    for day, run_id in seeded:
+        print(day, run_id)
+    if not seeded:
+        log.info("nothing to seed from %s to %s", since, until)
+    await r.aclose()
+    return 0
+
+
+async def _store(config: Config, runs: list[str]) -> int:
+    """Exit code 0 only if every run asked for is in the database with a good verdict."""
+    r = _redis(config)
+    stored, unfinished = await archive.store_runs(r, _engine(config), runs)
+    for s in stored:
+        detail = "already stored" if s.already else f"{s.items} items, {s.new_versions} new or changed"
+        print(f"{s.run}: {s.status}, {detail}")
+    for line in unfinished:
+        print(f"{line}, not stored")
+    await r.aclose()
+    # Without naming runs, one still in progress is no failure: the next call stores it.
+    return 1 if any(s.status not in GOOD_STATUSES for s in stored) or (runs and unfinished) else 0
 
 
 async def _worker(config: Config, until_empty: bool) -> None:
@@ -150,6 +195,16 @@ def main(argv: list[str] | None = None) -> int:
     q = sub.add_parser("requeue-dead", help="publish the run's dead tasks again, once their cause is fixed")
     q.add_argument("run")
     q.add_argument("--only", metavar="CLASS", help="only this failure class, e.g. UnknownStructure")
+    sub.add_parser("migrate", help="create or update the database tables")
+    st = sub.add_parser("store", help="store finished runs in the database (all of them by default)")
+    st.add_argument("run", nargs="*")
+    sm = sub.add_parser("seed-missing", help="seed the days the database does not have, the most recent first")
+    sm_sources = sm.add_subparsers(dest="source", required=True)
+    ms = sm_sources.add_parser("sigpub", help="a SIGPub gazette (diariomunicipal.com.br)")
+    ms.add_argument("--association", required=True, help="e.g. amupe")
+    ms.add_argument("--since", required=True, type=date.fromisoformat, help="YYYY-MM-DD")
+    ms.add_argument("--until", type=date.fromisoformat, help="YYYY-MM-DD (default: yesterday, in Brasília)")
+    ms.add_argument("--limit", type=int, default=1, help="how many days at most (default 1: the site limits by volume)")
     d = sub.add_parser("demo", help="run everything in one process against the target site")
     d.add_argument("--workers", type=int, default=4)
     d.add_argument("--faults", default="{}", help='JSON with the target site faults, e.g. {"p_5xx": 0.1}')
@@ -166,6 +221,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "verify":
         return asyncio.run(_verify(config, args.run, args.out))
+    if args.command == "migrate":
+        storage.migrate(_engine(config))
+        return 0
+    if args.command == "store":
+        return asyncio.run(_store(config, args.run))
+    if args.command == "seed-missing":
+        until = args.until or datetime.now(BRASILIA).date() - timedelta(days=1)
+        seeding = _seed_missing(config, args.source, args.since, until, args.limit, association=args.association)
+        return asyncio.run(seeding)
     if args.command == "requeue-dead":
         return asyncio.run(_requeue_dead(config, args.run, args.only))
     return asyncio.run(_demo(config, args.workers, args.faults, args.count))

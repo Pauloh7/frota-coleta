@@ -9,7 +9,9 @@ import fakeredis
 import pytest
 import uvicorn
 from redis.asyncio import Redis
+from sqlalchemy import create_engine, text
 
+from fleet import storage
 from target_site.app import Faults, create_app
 
 
@@ -23,6 +25,18 @@ async def redis():
         r = fakeredis.FakeAsyncRedis(decode_responses=True)
     yield r
     await r.aclose()
+
+
+@pytest.fixture
+def engine(tmp_path):
+    """Migrated SQLite file, or a real server with TEST_DATABASE_URL (its fleet tables are DROPPED)."""
+    e = create_engine(os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tmp_path / 'fleet.db'}")
+    with e.begin() as connection:
+        for table in ("run_items", "items", "runs", "alembic_version"):
+            connection.execute(text(f"DROP TABLE IF EXISTS {table}"))
+    storage.migrate(e)
+    yield e
+    e.dispose()
 
 
 @contextmanager
