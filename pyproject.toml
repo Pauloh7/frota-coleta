@@ -15,6 +15,7 @@ dependencies = [
     "redis>=5",
     "curl_cffi>=0.7",
     "parsel>=1.9",
+    "playwright>=1.50",
     "pypdf>=4",
     "pydantic>=2",
     "prometheus_client>=0.20",

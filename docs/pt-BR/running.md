@@ -7,8 +7,12 @@
 ```
 python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"
 .venv/Scripts/python -m fleet demo --workers 4 --faults '{"p_5xx": 0.1, "p_truncate": 0.3}'
+.venv/Scripts/playwright install --only-shell chromium
 .venv/Scripts/python -m pytest
 ```
+
+Só os testes com navegador e a [fonte da Carolina do Norte](ncevp.md) precisam do Chromium. A imagem
+Docker já o traz.
 
 **Frota de verdade** (Redis, site-alvo, 3 workers em processos separados, Prometheus e Grafana):
 
@@ -38,6 +42,10 @@ docker compose run --rm --no-deps worker python -m fleet requeue-dead <execuçã
 Semear uma execução apaga do Redis as já terminadas que foram semeadas ou reenfileiradas há
 mais de 7 dias (`FLEET_RUN_TTL_S`). Grave no banco (abaixo) ou exporte com `verify --out` o que
 quiser guardar.
+
+Para sair por proxies, defina `FLEET_PROXIES` antes do `docker compose up`
+([como são usados](ncevp.md#saindo-por-proxies)). No Kubernetes ele vem de um secret opcional:
+`kubectl -n fleet create secret generic proxies --from-literal=urls=...`.
 
 ## Execuções terminadas num banco de dados
 

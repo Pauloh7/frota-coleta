@@ -19,3 +19,12 @@
 - SIGPub: the accepted edition labels are the ones seen on 20/12/2026 (`4246` and
   `4246a extraordinária`). Any other format kills the listing with `UnknownStructure`, on
   purpose.
+- One Docker image for every worker, with Chromium in it: 1.12 GB, against 286 MB before (21/12/2026).
+  Any worker may get a browser task, so there is no light image nor a queue of its own for the browser.
+- North Carolina: attachments, addenda and additional commodity codes load by script on each
+  solicitation's page and are not collected. The database stores the run, but `daily` and `seed-missing`
+  only take sources collected by day.
+- A walk through the listing starts over if a solicitation opens or closes meanwhile. After
+  `FLEET_MAX_ATTEMPTS` (5 by default) it is a dead task, to run again with `requeue-dead`.
+- Proxies: from here, a proxy that is down and a site that is down look the same, so a site that is
+  down puts them to rest too. Chromium takes no SOCKS5 proxy with a password.

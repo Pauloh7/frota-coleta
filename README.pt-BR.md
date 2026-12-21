@@ -14,7 +14,7 @@ inteiro, e o que não foi fica registrado com o motivo.
 
 ![A semeadura publica no Redis, que guarda a fila, as novas tentativas, o ritmo e o estado da execução. Os workers reservam tarefas e fazem os pedidos ao site. O KEDA escala os workers pelo trabalho que falta. O veredito compara as contagens, e a execução vai para o banco.](docs/img/how-it-works.pt-BR.svg)
 
-## Num site real
+## Em sites reais
 
 O [Diário Oficial dos Municípios de Pernambuco](https://www.diariomunicipal.com.br/amupe/): 193
 entidades, cerca de 800 pedidos por dia útil e um servidor que
@@ -30,6 +30,14 @@ Agora ele roda [todo dia no GitHub Actions](docs/pt-BR/sigpub.md#coletado-todo-d
 cada dia, inclusive dos ruins, vai para o
 [branch `data`](https://github.com/Pauloh7/scraping-fleet/tree/data).
 
+O [portal de fornecedores da Carolina do Norte](docs/pt-BR/ncevp.md), nos Estados Unidos, só mostra a
+listagem a um navegador. A frota abre um para isso e para mais nada: 21 páginas por clique, depois 209
+licitações por HTTP puro.
+
+| Abertas em | Anunciado pelo site | Lido | Linhas na planilha dele | Veredito |
+|---|---:|---:|---:|---|
+| 21/12/2026 | 209 | 209 | 209 | [`ok`](examples/verdict_ncevp_2026-12-21.json) |
+
 ## O que tem nele
 
 - **Uma fila que sobrevive aos workers** (Redis Streams): a tarefa só sai quando termina. Se um
@@ -38,12 +46,16 @@ cada dia, inclusive dos ruins, vai para o
   encontrou e fica abaixo dele enquanto a execução dura.
 - **Nova tentativa só para o que é passageiro**: um erro de rede volta mais tarde; um layout
   desconhecido para na hora, para alguém olhar.
+- **Navegador só quando precisa** (Playwright): cada fonte diz que páginas pedem um. Ele espera a mesma
+  vez que todo o resto e diz que é um navegador sem janela.
+- **Proxies**, se você tiver: o que falha fica de lado por um tempo, e nada sai sem um deles. Eles não
+  fazem a frota pedir mais.
 - **Um veredito**: anunciado = listado = lido = conferência independente. Qualquer outra coisa é
   `incomplete`, `suspect` ou `error`, com o motivo.
 - **Escala automática no Kubernetes** (KEDA): de zero a 8 workers, pelo trabalho que falta.
 - **Histórico em MySQL**: todas as versões de cada item, e só os dias que faltam são coletados.
-- **Métricas** no Prometheus e no Grafana, e 138 testes, parte deles em Redis e MySQL de verdade no
-  [CI](.github/workflows/ci.yml).
+- **Métricas** no Prometheus e no Grafana, e 239 testes, parte deles com Redis, MySQL e Chromium de
+  verdade no [CI](.github/workflows/ci.yml).
 
 ![Grafana durante uma execução: cerca de 40 pedidos por segundo, a fila subindo a 4.000 tarefas e caindo a zero, e as páginas que vieram bloqueadas ou incompletas.](docs/img/grafana.png)
 
@@ -79,6 +91,7 @@ O banco, as falhas e o Kubernetes estão em [Rodar](docs/pt-BR/running.md).
 |---|---|
 | [Como funciona](docs/pt-BR/how-it-works.md) | fila, novas tentativas, desligamento, ritmo, leitura, cada veredito e o site de teste, em que as falhas são ligadas de propósito |
 | [O Diário Oficial](docs/pt-BR/sigpub.md) | o que é conferido, como o site limita os pedidos e a coleta diária |
+| [Uma listagem que precisa de navegador](docs/pt-BR/ncevp.md) | o portal da Carolina do Norte, o que o navegador pode fazer e os proxies |
 | [Rodar](docs/pt-BR/running.md) | compose, banco de dados, Kubernetes com KEDA |
 | [Medições](docs/pt-BR/measurements.md) | os números de cada execução e como foram tirados |
 | [Testes](docs/pt-BR/tests.md) | o que cada arquivo prova |
@@ -89,10 +102,8 @@ O código, os nomes e as mensagens estão em inglês. Os textos que o leitor pro
 
 ## Próximas etapas
 
-1. **Navegador só quando precisa:** um pool de Playwright para as páginas que o HTTP não lê, com o
-   motivo de cada escalonamento nas métricas.
-2. **OpenTelemetry:** um trace por tarefa, da reserva à conclusão.
-3. **Outras associações do SIGPub:** a mesma fonte aceita outros estados (`--association`), mas os
+1. **OpenTelemetry:** um trace por tarefa, da reserva à conclusão.
+2. **Outras associações do SIGPub:** a mesma fonte aceita outros estados (`--association`), mas os
    rótulos de edição e as mensagens só foram conferidos na AMUPE.
 
 ## Licença

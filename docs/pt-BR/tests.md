@@ -2,7 +2,8 @@
 
 # Testes
 
-`pytest -n 4`: 138 testes, que levam cerca de 20 s (21/12/2026). Usam um Redis em memória.
+`pytest -n 5`: 239 testes, que levam cerca de 40 s (21/12/2026). Usam um Redis em memória, e os de
+navegador precisam de `playwright install --only-shell chromium`.
 Com `TEST_REDIS_URL`, os de fila e os de ponta a ponta rodam contra um servidor de verdade,
 cujo banco é **apagado** antes de cada teste. O [CI](../../.github/workflows/ci.yml) faz os dois, e
 também sobe a frota no compose com falhas ligadas e num cluster kind com KEDA, e exige
@@ -35,6 +36,21 @@ veredito `ok` nos dois.
   como o arquivo explica. Termina `ok` com um pedido por página. Um código só no PDF, ou
   ausente dele, é `suspect`. Um cartão a menos na página 2, um 404 na página 2, uma entidade
   fora do ar e a mensagem de vazio com outro texto nunca terminam `ok`.
+- **Carolina do Norte** ([`tests/test_ncevp.py`](../../tests/test_ncevp.py)): páginas e planilha
+  gravadas em 21/12/2026, e mutações delas: primeira, uma do meio e última linha removidas de cada
+  página; cada célula da primeira, de uma do meio e da última linha vazia; colunas renomeadas; página
+  pulada, repetida ou não percorrida; contagem ausente, ainda atualizando ou mudando no caminho; linha
+  a menos na planilha ou só nela; cada campo do detalhe ausente, mesmo os opcionais; o 200 de um
+  identificador que não existe.
+- **Navegador** ([`tests/test_browser.py`](../../tests/test_browser.py)): Chromium de verdade contra um
+  [dublê daquele portal](../../tests/fake_evp.py). Um 429 em qualquer etapa pausa a frota sem esperar a
+  etapa estourar o prazo; num 403 não se insiste; linhas que mudam de página fazem o percurso
+  recomeçar; uma linha perdida nunca termina `ok`; toda etapa espera a sua vez; os detalhes nunca abrem
+  o navegador.
+- **Proxies** ([`tests/test_proxies.py`](../../tests/test_proxies.py)), pequenos, na própria máquina: todo
+  pedido passa por eles, os do navegador também; um morto é posto de lado; com todos fora, o site não
+  recebe nada; mais proxies não aumentam o ritmo; as credenciais não estão em log, veredito nem chave
+  do Redis.
 - **Banco de dados** ([`tests/test_storage.py`](../../tests/test_storage.py)), em SQLite aqui e em
   MySQL com `TEST_DATABASE_URL`, cujas tabelas da frota são **apagadas**: as migrações criam
   exatamente os modelos; a execução coletada volta idêntica, e gravá-la de novo não acrescenta

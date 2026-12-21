@@ -39,6 +39,7 @@ services:
       FLEET_METRICS_PORT: "9100"
       FLEET_CONCURRENCY: "8"
       FLEET_DOMAIN_INTERVAL_MS: "${FLEET_DOMAIN_INTERVAL_MS:-10}"
+      FLEET_PROXIES: "${FLEET_PROXIES:-}"  # scheme://user:password@host:port, separated by commas
     deploy:
       replicas: ${WORKERS:-3}
 

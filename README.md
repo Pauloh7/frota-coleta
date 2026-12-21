@@ -14,7 +14,7 @@ full, and whatever was not is recorded with its reason.
 
 ![Seed publishes to Redis, which holds the queue, the retries, the pace and the state of the run. Workers claim tasks and request the site. KEDA scales the workers by the work left. The verdict compares the counts and the run goes to the database.](docs/img/how-it-works.svg)
 
-## On a real site
+## On real sites
 
 The [Official Gazette of the Municipalities of Pernambuco](https://www.diariomunicipal.com.br/amupe/),
 Brazil: 193 entities, about 800 requests per weekday, and a server that
@@ -29,6 +29,13 @@ Each day is checked against the codes printed in the PDF editions of that day.
 It now runs [every day on GitHub Actions](docs/sigpub.md#collected-every-day). The result of each
 day, bad ones included, goes to the [`data` branch](https://github.com/Pauloh7/scraping-fleet/tree/data).
 
+The [vendor portal of North Carolina](docs/ncevp.md), USA, only shows its listing to a browser. The fleet
+opens one for that and for nothing else: 21 pages by clicking, then 209 solicitations over plain HTTP.
+
+| Open on | Announced by the site | Read | Rows in its spreadsheet | Verdict |
+|---|---:|---:|---:|---|
+| 21/12/2026 | 209 | 209 | 209 | [`ok`](examples/verdict_ncevp_2026-12-21.json) |
+
 ## What is in it
 
 - **A queue that survives its workers** (Redis Streams): a task only leaves when it ends. If a worker
@@ -37,11 +44,15 @@ day, bad ones included, goes to the [`data` branch](https://github.com/Pauloh7/s
   it found, and stays below it while the run lasts.
 - **Retries only for what is transient**: a network error comes back later; an unknown layout stops
   at once, for someone to look.
+- **A browser only when needed** (Playwright): each source says which pages ask for one. It waits for
+  the same turns as everything else and says it is a browser without a window.
+- **Proxies**, if you have them: one that fails is left alone for a while, and nothing goes out without
+  one. They do not make the fleet ask for more.
 - **A verdict**: announced = listed = read = independent check. Anything else is `incomplete`,
   `suspect` or `error`, with the reason.
 - **Autoscaling on Kubernetes** (KEDA): from zero to 8 workers, by the work left.
 - **History in MySQL**: every version of each item, and only the missing days are collected.
-- **Metrics** in Prometheus and Grafana, and 138 tests, some on real Redis and MySQL in
+- **Metrics** in Prometheus and Grafana, and 239 tests, some on real Redis, MySQL and Chromium in
   [CI](.github/workflows/ci.yml).
 
 ![Grafana during a run: about 40 requests per second, the queue rising to 4,000 tasks and falling to zero, and the pages that came blocked or incomplete.](docs/img/grafana.png)
@@ -78,6 +89,7 @@ The database, the faults and Kubernetes are in [Running it](docs/running.md).
 |---|---|
 | [How it works](docs/how-it-works.md) | queue, retries, shutdown, pacing, reading, every verdict, and the test site whose faults are switched on at will |
 | [The Official Gazette](docs/sigpub.md) | what is checked, how the site limits requests, and the daily collection |
+| [A listing that needs a browser](docs/ncevp.md) | the North Carolina portal, what the browser may do, and proxies |
 | [Running it](docs/running.md) | compose, database, Kubernetes with KEDA |
 | [Measurements](docs/measurements.md) | the numbers of each run, and how they were taken |
 | [Tests](docs/tests.md) | what each file proves |
@@ -85,10 +97,8 @@ The database, the faults and Kubernetes are in [Running it](docs/running.md).
 
 ## Next steps
 
-1. **A browser only when needed:** a Playwright pool for the pages plain HTTP cannot read, with the
-   reason for each escalation in the metrics.
-2. **OpenTelemetry:** one trace per task, from claim to completion.
-3. **Other SIGPub associations:** the same source takes other states (`--association`), but the
+1. **OpenTelemetry:** one trace per task, from claim to completion.
+2. **Other SIGPub associations:** the same source takes other states (`--association`), but the
    edition labels and messages were only checked on AMUPE.
 
 ## License

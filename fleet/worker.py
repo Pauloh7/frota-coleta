@@ -4,9 +4,9 @@ Outcomes of a task:
 - done: the page was read in full;
 - retried: a failure that may pass (network, 5xx, incomplete page, block page), with
   exponential backoff and jitter, up to `max_attempts`;
-- deferred: the site asked us to slow down (429). The whole fleet pauses the domain and
-  doubles the interval (see pacing.py); the task comes back later without using up an
-  attempt, up to `max_deferrals`;
+- deferred: the site asked us to slow down (429), and the whole fleet pauses the domain and
+  doubles the interval (see pacing.py); or every proxy is down (see proxies.py). The task
+  comes back later without using up an attempt, up to `max_deferrals`;
 - dead: a failure that trying again does not fix (unknown layout, a page that contradicts
   itself, a 404 for something the listing showed), or attempts used up. It is recorded with
   its reason and prevents an `ok` verdict. `fleet requeue-dead` puts it back;
@@ -36,12 +36,14 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from . import metrics, state
+from .browser import Browser
 from .config import Config
 from .fetcher import Fetcher, Response
 from .pacing import current_interval, domain, record_429, record_ok, wait_turn
+from .proxies import NoProxy
 from .queue import Claim, Queue
 from .sources import SOURCES
-from .sources.base import ReadError
+from .sources.base import ReadError, Source
 from .tasks import Task
 
 log = logging.getLogger("fleet.worker")
@@ -56,7 +58,7 @@ class Failure(Exception):
         self.detail = detail
         self.transient = transient
         self.min_wait_s = min_wait_s
-        self.deferral = deferral  # the site's failure (429), not the task's
+        self.deferral = deferral  # the site's failure (429) or the proxies', not the task's
 
 
 def _retry_after(response: Response) -> float | None:
@@ -83,10 +85,11 @@ def _classify_status(response: Response) -> str:
 
 
 class Worker:
-    def __init__(self, redis: Redis, queue: Queue, fetcher: Fetcher, config: Config):
+    def __init__(self, redis: Redis, queue: Queue, fetcher: Fetcher, config: Config, browser: Browser | None = None):
         self.r = redis
         self.queue = queue
         self.fetcher = fetcher
+        self.browser = browser
         self.config = config
         self.in_progress: set[asyncio.Task[str]] = set()
 
@@ -94,15 +97,36 @@ class Worker:
         base = min(self.config.backoff_max_s, self.config.backoff_base_s * 2**attempts)
         return base * (0.5 + random.random())
 
-    async def _fetch(self, url: str, source_min_ms: int) -> Response:
-        dom = domain(url)
+    async def _fetch(self, t: Task, source: Source) -> Response:
+        """The page of the task, over plain HTTP or in the browser, or the failure to get it."""
+        dom = domain(t.url)
+        min_ms = max(self.config.domain_interval_ms, source.min_interval_ms)
+        turns = 0
+
+        async def turn() -> None:
+            nonlocal turns
+            metrics.PACING_WAIT.labels(dom).observe(await wait_turn(self.r, dom, min_ms))
+            turns += 1
+
+        try:
+            if t.kind in source.browser_kinds:
+                if self.browser is None:
+                    raise Failure("NoBrowser", f"{t.source}/{t.kind} needs one", transient=False)
+                response = await self.browser.browse(source, t, turn)
+            else:
+                await turn()
+                start = time.perf_counter()
+                response = await self.fetcher.fetch(t.url)
+                metrics.LATENCY.labels(dom).observe(time.perf_counter() - start)
+        except NoProxy as e:
+            raise Failure("NoProxy", str(e), transient=True, min_wait_s=e.retry_in_s, deferral=True) from e
+        # In a browser session only the last turn can have been refused: the refusal ends it.
+        metrics.REQUESTS.labels(dom, "ok").inc(max(0, turns - 1))
+        return await self._settle(response, dom, min_ms)
+
+    async def _settle(self, response: Response, dom: str, min_ms: int) -> Response:
+        """Learns the pace from the answer, and turns a bad one into the failure it is."""
         c = self.config
-        min_ms = max(c.domain_interval_ms, source_min_ms)
-        waited = await wait_turn(self.r, dom, min_ms)
-        metrics.PACING_WAIT.labels(dom).observe(waited)
-        start = time.perf_counter()
-        response = await self.fetcher.fetch(url)
-        metrics.LATENCY.labels(dom).observe(time.perf_counter() - start)
         result = _classify_status(response)
         metrics.REQUESTS.labels(dom, result).inc()
 
@@ -123,14 +147,14 @@ class Worker:
             raise Failure("Server5xx", f"status {response.status}", transient=True)
         # A 404 for a URL that came from the listing itself does not prove the item does not
         # exist: the site contradicts itself and someone needs to look.
-        raise Failure(f"Status{response.status}", f"status {response.status} at {url}", transient=False)
+        raise Failure(f"Status{response.status}", f"status {response.status} at {response.url}", transient=False)
 
     async def _execute(self, t: Task) -> None:
         source = SOURCES.get(t.source)
         if source is None:
             raise Failure("UnknownSource", t.source, transient=False)
-        response = await self._fetch(t.url, source.min_interval_ms)
         try:
+            response = await self._fetch(t, source)
             # Reading can be heavy (a PDF of hundreds of pages): in a thread, so the loop keeps going.
             result = await asyncio.to_thread(source.read, t, response)
         except ReadError as e:
@@ -254,10 +278,11 @@ async def run(
     until_empty: bool = False,
     stop: asyncio.Event | None = None,
     name: str | None = None,
+    browser: Browser | None = None,
 ) -> None:
     queue = Queue(redis, config.claim_timeout_ms)
     await queue.setup()
-    worker = Worker(redis, queue, fetcher, config)
+    worker = Worker(redis, queue, fetcher, config, browser)
     stop = stop or asyncio.Event()
     base = name or f"{socket.gethostname()}-{os.getpid()}"
     loops = [asyncio.create_task(worker.loop(f"{base}-{i}", until_empty, stop)) for i in range(config.concurrency)]

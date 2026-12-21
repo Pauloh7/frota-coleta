@@ -181,12 +181,12 @@ async def test_bug_in_our_code_ends_as_a_dead_task_with_the_exception(redis, mon
 
 
 async def test_task_that_kills_every_worker_is_given_up_on(redis):
-    config = Config(**{**FAST.__dict__, "claim_timeout_ms": 50, "max_deliveries": 3})
+    config = Config(**{**FAST.__dict__, "claim_timeout_ms": 500, "max_deliveries": 3})
 
     async def three_deaths(queue: Queue, run_id: str) -> None:
         for i in range(3):
             assert await queue.claim(f"dead-{i}", block_ms=10)
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(0.6)
 
     with target_site(20) as (base, app):
         v = await collect(redis, base, config=config, before=three_deaths)
