@@ -22,6 +22,11 @@ jobs:
         image: redis:7-alpine
         ports: ["6379:6379"]
         options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 2s --health-retries 15
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_DATABASE: fleet, MYSQL_ROOT_PASSWORD: test }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -ptest" --health-interval 2s --health-timeout 2s --health-retries 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -40,6 +45,10 @@ jobs:
         run: pytest tests/test_queue.py tests/test_end_to_end.py tests/test_sigpub_end_to_end.py
         env:
           TEST_REDIS_URL: redis://127.0.0.1:6379/0
+      - name: Tests with a real MySQL
+        run: pytest tests/test_storage.py
+        env:
+          TEST_DATABASE_URL: mysql+pymysql://root:test@127.0.0.1:3306/fleet?charset=utf8mb4
 
   compose:
     name: Fleet on Docker Compose
@@ -50,13 +59,22 @@ jobs:
       TARGET_FAULTS: '{"p_5xx": 0.05, "p_truncate": 0.2, "p_block": 0.03}'
     steps:
       - uses: actions/checkout@v7
-      - run: docker compose up -d --build redis target worker
+      - run: docker compose up -d --build --wait redis mysql target worker
       - run: curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8001/_state
       - name: Collect with faults on; the verdict must be ok
         run: |
           run=$(docker compose run --rm --no-deps -T worker python -m fleet seed notices http://target:8001/notices)
           docker compose run --rm --no-deps -T worker python -m fleet worker --until-empty
           docker compose run --rm --no-deps -T worker python -m fleet verify "$run"
+          echo "run=$run" >> "$GITHUB_ENV"
+      - name: Store the run in MySQL, twice; the second time changes nothing
+        run: |
+          docker compose run --rm --no-deps -T worker python -m fleet migrate
+          first=$(docker compose run --rm --no-deps -T worker python -m fleet store "$run")
+          second=$(docker compose run --rm --no-deps -T worker python -m fleet store "$run")
+          printf '%s\n' "$first" "$second"
+          [ "$first" = "$run: ok, 400 items, 400 new or changed" ]
+          [ "$second" = "$run: ok, already stored" ]
       - if: always()
         run: docker compose logs --tail 200
 

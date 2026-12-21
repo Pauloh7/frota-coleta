@@ -41,6 +41,8 @@ class Config:
     shutdown_grace_s: float = 20.0
     # Seeding a run deletes the finished ones older than this, so Redis does not grow forever.
     run_ttl_s: float = 7 * 24 * 3600
+    # Where finished runs are stored (any SQLAlchemy URL; tested with MySQL and SQLite).
+    database_url: str = ""
     concurrency: int = 8
     timeout_s: float = 20.0
     metrics_port: int = 0  # 0 = do not expose /metrics
@@ -61,6 +63,7 @@ class Config:
             max_deliveries=_int("FLEET_MAX_DELIVERIES", cls.max_deliveries),
             shutdown_grace_s=_float("FLEET_SHUTDOWN_GRACE_S", cls.shutdown_grace_s),
             run_ttl_s=_float("FLEET_RUN_TTL_S", cls.run_ttl_s),
+            database_url=os.environ.get("FLEET_DATABASE_URL", cls.database_url),
             concurrency=_int("FLEET_CONCURRENCY", cls.concurrency),
             timeout_s=_float("FLEET_TIMEOUT_S", cls.timeout_s),
             metrics_port=_int("FLEET_METRICS_PORT", cls.metrics_port),

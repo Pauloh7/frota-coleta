@@ -191,7 +191,55 @@ docker compose run --rm --no-deps worker python -m fleet requeue-dead <run> --on
 ```
 
 Seeding a run deletes from Redis the finished ones seeded or requeued more than 7 days ago
-(`FLEET_RUN_TTL_S`), so export with `verify --out` what you want to keep.
+(`FLEET_RUN_TTL_S`), so store them in the database (below) or export them with `verify --out`.
+
+## Finished runs in a database
+
+Redis holds the runs in progress. [`fleet/storage.py`](fleet/storage.py) keeps the finished
+ones in MySQL, with SQLAlchemy and Alembic migrations:
+
+```
+docker compose run --rm --no-deps worker python -m fleet migrate
+docker compose run --rm --no-deps worker python -m fleet store
+```
+
+- **`store`** takes every finished run in Redis, or the ones named. The verdict of a run is
+  always stored; its items, only if the verdict is good and their number matches it. So half
+  a day never gets mixed with the rest, and the bad run is still on record. A run fixed with
+  `requeue-dead` can be stored again.
+- **`runs`, `items`, `run_items`**: `items` has one row per version of an item. Collecting it
+  again adds a row only if its content changed, and `run_items` says which versions each run
+  saw, so any past run can be rebuilt as it was.
+- **`seed-missing`** makes the collection incremental. It seeds only the days of a range that
+  the database does not have with a good verdict and that have no run in Redis, the most
+  recent first, one day per call unless `--limit` says otherwise. A day confirmed without
+  a gazette counts as done.
+
+```
+python -m fleet seed-missing sigpub --association amupe --since 2026-12-01
+```
+
+The 567 articles of 17/12/2026 (2.3 million characters of text) were stored in MySQL 8.4 in
+0.5 s and read back identical (21/12/2026). A copy of that run with one article changed added
+one row to `items`. The entities with the most articles that day:
+
+```sql
+SELECT items.data->>'$.entity' AS entity, COUNT(*) AS articles
+FROM run_items
+JOIN items ON items.id = run_items.item_id
+WHERE run_items.run_id = '20261220T202624Z-5623'
+GROUP BY entity
+ORDER BY articles DESC, entity
+LIMIT 5;
+```
+
+| entity | articles |
+|---|---|
+| Município de Goiana | 31 |
+| Município de Igarassu | 31 |
+| Município de Garanhuns | 27 |
+| Município de Itaíba | 22 |
+| Município de Carpina | 20 |
 
 ## On Kubernetes, scaling with the queue
 
@@ -287,7 +335,7 @@ own test in [`tests/test_queue.py`](tests/test_queue.py).
 
 ## Tests
 
-`pytest -n 4`: 110 tests, about 15 s (21/12/2026). They use an in-memory Redis. With
+`pytest -n 4`: 123 tests, about 20 s (21/12/2026). They use an in-memory Redis. With
 `TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
 **erased** before each test. [CI](.github/workflows/ci.yml) does both, and also starts the
 fleet on compose with faults switched on and on a kind cluster with KEDA, and requires an
@@ -320,6 +368,12 @@ fleet on compose with faults switched on and on a kind cluster with KEDA, and re
   recorded, as the file explains. It ends `ok` with one request per page. A code only in the
   PDF, or missing from it, is `suspect`. A card missing on page 2, a 404 on page 2, an entity
   that is down and an empty message with other wording never end `ok`.
+- **Database** ([`tests/test_storage.py`](tests/test_storage.py)), on SQLite here and on MySQL
+  with `TEST_DATABASE_URL`, whose fleet tables are **dropped**: the migrations create exactly
+  the models; a collected run comes back identical, and storing it again adds nothing; a
+  changed item gets a new version and the old run keeps its own; a wrong count and a failure
+  halfway leave nothing behind; four stores at the same time all succeed; an incomplete run
+  has no items until it is fixed; only the missing days are seeded.
 - **End to end** ([`tests/test_end_to_end.py`](tests/test_end_to_end.py)): three workers
   against the target site.
   - Without faults and with transient faults: `ok`, and each item is compared field by
@@ -345,8 +399,7 @@ fleet on compose with faults switched on and on a kind cluster with KEDA, and re
    (a JavaScript challenge on the target site), with the reason for each escalation in the
    metrics.
 2. **OpenTelemetry:** one trace per task, from claim to completion.
-3. **A database:** the items of each run in PostgreSQL, with daily incremental runs.
-4. **Other SIGPub associations:** the same source serves other states (`--association`),
+3. **Other SIGPub associations:** the same source serves other states (`--association`),
    but the edition labels and messages were only checked on AMUPE.
 
 ## Known limitations
@@ -354,7 +407,9 @@ fleet on compose with faults switched on and on a kind cluster with KEDA, and re
 - If Redis goes away, the workers exit with the error and are restarted by compose or
   Kubernetes until it is back. The run goes on from where it was only if Redis kept its data:
   on Kubernetes it writes to a volume; on compose, only what its container saved.
-- The Kubernetes manifests have no Prometheus nor Grafana: the pods expose `/metrics` and
+- Nothing runs `store` and `seed-missing` by itself: they are meant for a scheduler, such as
+  cron. A finished run not stored within 7 days is deleted from Redis by the next seed.
+- The Kubernetes manifests have no database, and no Prometheus nor Grafana: the pods expose `/metrics` and
   carry the usual scrape annotations, but nothing there reads them.
 - Reading the PDF of the 467-page edition takes about 42 s. The claim is renewed meanwhile
   (checked on 21/12/2026 with a 6 s timeout: read once, 562 codes), but the edition is only

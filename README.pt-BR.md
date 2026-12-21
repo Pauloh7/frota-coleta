@@ -198,7 +198,56 @@ docker compose run --rm --no-deps worker python -m fleet requeue-dead <execuçã
 ```
 
 Semear uma execução apaga do Redis as já terminadas que foram semeadas ou reenfileiradas há
-mais de 7 dias (`FLEET_RUN_TTL_S`). Exporte com `verify --out` o que quiser guardar.
+mais de 7 dias (`FLEET_RUN_TTL_S`). Grave no banco (abaixo) ou exporte com `verify --out` o que
+quiser guardar.
+
+## Execuções terminadas num banco de dados
+
+O Redis guarda as execuções em andamento. O [`fleet/storage.py`](fleet/storage.py) guarda as
+terminadas em MySQL, com SQLAlchemy e migrações do Alembic:
+
+```
+docker compose run --rm --no-deps worker python -m fleet migrate
+docker compose run --rm --no-deps worker python -m fleet store
+```
+
+- **`store`** pega todas as execuções terminadas que estão no Redis, ou as que você indicar. O
+  veredito é sempre gravado; os itens, só se o veredito for bom e a quantidade bater com ele.
+  Assim, meio dia de coleta nunca se mistura com o resto, e a execução ruim fica registrada.
+  Uma execução corrigida com `requeue-dead` pode ser gravada de novo.
+- **`runs`, `items`, `run_items`**: `items` tem uma linha por versão de um item. Coletá-lo de
+  novo só acrescenta linha se o conteúdo mudou, e `run_items` diz que versões cada execução
+  viu. Dá para remontar qualquer execução antiga como ela foi.
+- **`seed-missing`** torna a coleta incremental. Semeia só os dias de um intervalo que o banco
+  não tem com veredito bom e que não têm execução no Redis, do mais recente para o mais
+  antigo, um dia por chamada, a não ser que `--limit` diga outra coisa. Um dia confirmado sem
+  diário conta como feito.
+
+```
+python -m fleet seed-missing sigpub --association amupe --since 2026-12-01
+```
+
+As 567 matérias de 17/12/2026 (2,3 milhões de caracteres de texto) foram gravadas no MySQL 8.4
+em 0,5 s e voltaram idênticas (21/12/2026). Uma cópia dessa execução com uma matéria alterada
+acrescentou uma linha em `items`. As entidades com mais matérias no dia:
+
+```sql
+SELECT items.data->>'$.entity' AS entity, COUNT(*) AS articles
+FROM run_items
+JOIN items ON items.id = run_items.item_id
+WHERE run_items.run_id = '20261220T202624Z-5623'
+GROUP BY entity
+ORDER BY articles DESC, entity
+LIMIT 5;
+```
+
+| entity | articles |
+|---|---|
+| Município de Goiana | 31 |
+| Município de Igarassu | 31 |
+| Município de Garanhuns | 27 |
+| Município de Itaíba | 22 |
+| Município de Carpina | 20 |
 
 ## No Kubernetes, escalando com a fila
 
@@ -296,7 +345,7 @@ em [`tests/test_queue.py`](tests/test_queue.py).
 
 ## Testes
 
-`pytest -n 4`: 110 testes, que levam cerca de 15 s (21/12/2026). Usam um Redis em memória.
+`pytest -n 4`: 123 testes, que levam cerca de 20 s (21/12/2026). Usam um Redis em memória.
 Com `TEST_REDIS_URL`, os de fila e os de ponta a ponta rodam contra um servidor de verdade,
 cujo banco é **apagado** antes de cada teste. O [CI](.github/workflows/ci.yml) faz os dois, e
 também sobe a frota no compose com falhas ligadas e num cluster kind com KEDA, e exige
@@ -329,6 +378,12 @@ veredito `ok` nos dois.
   como o arquivo explica. Termina `ok` com um pedido por página. Um código só no PDF, ou
   ausente dele, é `suspect`. Um cartão a menos na página 2, um 404 na página 2, uma entidade
   fora do ar e a mensagem de vazio com outro texto nunca terminam `ok`.
+- **Banco de dados** ([`tests/test_storage.py`](tests/test_storage.py)), em SQLite aqui e em
+  MySQL com `TEST_DATABASE_URL`, cujas tabelas da frota são **apagadas**: as migrações criam
+  exatamente os modelos; a execução coletada volta idêntica, e gravá-la de novo não acrescenta
+  nada; item alterado ganha versão nova e a execução antiga mantém a dela; contagem errada e
+  falha no meio não deixam nada para trás; quatro gravações ao mesmo tempo dão certo; execução
+  incompleta não tem itens até ser corrigida; só os dias que faltam são semeados.
 - **Ponta a ponta** ([`tests/test_end_to_end.py`](tests/test_end_to_end.py)): três
   workers contra o site-alvo.
   - Sem falhas e com falhas passageiras: `ok`, e cada item é comparado campo a campo com
@@ -355,8 +410,7 @@ veredito `ok` nos dois.
    lê (desafio em JavaScript no site-alvo), com o motivo de cada escalonamento nas
    métricas.
 2. **OpenTelemetry:** um trace por tarefa, da reserva à conclusão.
-3. **Banco de dados:** os itens de cada execução em PostgreSQL, com coleta diária incremental.
-4. **Outras associações do SIGPub:** a mesma fonte serve outros estados
+3. **Outras associações do SIGPub:** a mesma fonte serve outros estados
    (`--association`), mas os rótulos de edição e as mensagens só foram conferidos na AMUPE.
 
 ## Limitações conhecidas
@@ -364,7 +418,9 @@ veredito `ok` nos dois.
 - Se o Redis cair, os workers saem com o erro e o compose ou o Kubernetes os reinicia até ele
   voltar. A execução só continua de onde estava se o Redis guardou os dados: no Kubernetes ele
   grava num volume; no compose, só o que o contêiner salvou.
-- Os manifestos do Kubernetes não têm Prometheus nem Grafana: os pods expõem `/metrics` e têm
+- Nada roda o `store` e o `seed-missing` sozinho: eles são para um agendador, como o cron. Uma
+  execução terminada e não gravada em 7 dias é apagada do Redis pela próxima semeadura.
+- Os manifestos do Kubernetes não têm banco de dados, nem Prometheus, nem Grafana: os pods expõem `/metrics` e têm
   as anotações de costume, mas nada ali as lê.
 - Ler o PDF da edição de 467 páginas leva cerca de 42 s. A reserva é renovada nesse tempo
   (conferido em 21/12/2026 com prazo de 6 s: lido uma vez, 562 códigos), mas a edição só é
