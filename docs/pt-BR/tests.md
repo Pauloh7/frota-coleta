@@ -2,7 +2,7 @@
 
 # Testes
 
-`pytest -n 5`: 366 testes, que levam cerca de 45 s (22/12/2026). Usam um Redis em memória, e os de
+`pytest -n 5`: 378 testes, que levam cerca de 45 s (22/12/2026). Usam um Redis em memória, e os de
 navegador precisam de `playwright install --only-shell chromium`.
 Com `TEST_REDIS_URL`, os de fila e os de ponta a ponta rodam contra um servidor de verdade,
 cujo banco é **apagado** antes de cada teste. O [CI](../../.github/workflows/ci.yml) faz os dois, e

@@ -24,8 +24,8 @@ Here there are no pages to parse, but the question is the same: did the walk bri
 - **One chain of tasks per day.** The first request sends `cursor=*` and each answer gives the
   `next-cursor`. A cursor cannot be split, so a day is walked one page at a time. The days are what
   runs side by side.
-- **1,000 works a page**, the most the API gives. A short page or an empty one ends the day: on
-  21/12/2026 the page after a short one came empty and without `next-cursor`.
+- **1,000 works a page**, the most the API gives. A short page or an empty one ends the day, if by then the
+  walk has read as many works as `total-results`: on 21/12/2026 the page after a short one came empty and without `next-cursor`.
 - **Asked as the program it is.** The fetcher looks like Chrome to websites. An API is asked with plain
   curl, `User-Agent: fleet/1.0 (Crossref client)` and no browser client hints
   (`test_the_api_is_asked_as_a_program_not_as_a_browser`).
@@ -36,6 +36,10 @@ The first page also asks for the facet `type-name:*`: how many of the day's work
 - Each (day, type) is a group, and the facet count is its announced total. The works the walk
   brought of that type must be exactly as many.
 - The facet must add up to `total-results`.
+- A short page that leaves works missing is asked again, up to 5 times. On 22/12/2026 the API answered 200 with
+  a total of 725 and only 714, 701 and 689 works, in 3 of 13 requests for the same day
+  ([each answer](../examples/crossref_short_pages_2026-12-22.json)). If it never comes whole, the task dies and
+  the day is not `ok`.
 - Every later page must carry the same `total-results` as the first, and only types the first one
   counted. Otherwise the index changed during the walk, which [Crossref's
   tips](https://www.crossref.org/documentation/retrieve-metadata/rest-api/tips-for-using-the-crossref-rest-api/)
@@ -86,5 +90,8 @@ API](../tests/fake_crossref.py) that serves the 1,239 works recorded for 17/12/2
 - three days side by side, and an empty day, which is `confirmed_empty`;
 - a work the walk skipped (the first, one in the middle, the last), a work given twice, a total that
   changes halfway, a facet that does not add up: none ends `ok`;
+- a page that lacks 1, 20 or 39 works (the first, one in the middle, the last) is asked again and the day ends
+  `ok`; if every answer lacks one, it never does. This was only seen on the stand-in: the 16 real runs made after
+  the fix got every page whole;
 - a 429 and a cut answer are tried again;
 - a full page without `next-cursor` and a 200 that is not the API are errors.

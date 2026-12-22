@@ -91,13 +91,41 @@ async def test_daily_takes_the_missing_days_and_a_run_of_several_days_is_not_one
 async def test_a_work_the_walk_skipped_is_missing_from_the_verdict(redis, monkeypatch, where):
     v = await collect(redis, monkeypatch, create_api(trouble=Trouble(skip={where})))
     assert v["status"] == "incomplete", v
-    assert v["listed"] == 1238 and v["mismatched_groups"] == {"2026-12-17 journal-article": (1236, 1235)}
+    assert v["dead_by_reason"] == {"IncompletePage (after 5 attempts)": 1} and v["listed"] < 1239
+
+
+# The first page, one in the middle, the last; the last work alone, half a page, the whole page.
+@pytest.mark.parametrize("request_n", [1, 7, 13])
+@pytest.mark.parametrize("lacking", [1, 20, 39])
+async def test_a_page_that_lacks_works_is_asked_again(redis, monkeypatch, request_n, lacking):
+    app = create_api(trouble=Trouble(short={request_n: lacking}))
+    v = await collect(redis, monkeypatch, app)
+    assert v["status"] == "ok" and v["listed"] == v["detailed"] == 1239, v
+    assert app.state.requests["all"] == 14  # that page twice, the others once
+
+
+async def test_an_api_that_always_gives_less_never_ends_ok(redis, monkeypatch):
+    app = create_api({"2026-12-17": RECORDED["items"][:50]}, Trouble(always_short=True))
+    v = await collect(redis, monkeypatch, app)
+    assert v["status"] == "error" and v["dead_by_reason"] == {"IncompletePage (after 5 attempts)": 1}, v
+    assert app.state.requests["all"] == 5
+
+
+async def test_an_empty_first_page_of_a_day_with_works_is_not_an_empty_day(redis, monkeypatch):
+    v = await collect(redis, monkeypatch, create_api({"2026-12-17": RECORDED["items"][:1]}, Trouble(always_short=True)))
+    assert v["status"] == "error", v
+
+
+async def test_a_day_that_fills_its_last_page_ends_with_an_empty_one(redis, monkeypatch):
+    app = create_api({"2026-12-17": RECORDED["items"][:200]})
+    v = await collect(redis, monkeypatch, app)
+    assert v["status"] == "ok" and v["listed"] == 200 and app.state.requests["all"] == 3, v
 
 
 async def test_a_work_the_walk_gave_twice_does_not_count_twice(redis, monkeypatch):
-    # The repeat comes on the next page, so the last full page lacks one: 1239 announced, 1238 seen.
-    v = await collect(redis, monkeypatch, create_api(trouble=Trouble(skip={5}, repeat={3})))
-    assert v["status"] == "incomplete", v
+    # One work never comes and another comes twice, on the last page: 1239 works in the pages, 1238 DOIs.
+    v = await collect(redis, monkeypatch, create_api(trouble=Trouble(skip={5}, repeat={1120})))
+    assert v["status"] == "incomplete" and v["dead_tasks"] == 0, v
     assert v["listed"] == 1238
 
 
