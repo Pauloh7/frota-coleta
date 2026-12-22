@@ -70,12 +70,20 @@ anterior, e mais um dia enquanto faltar algum. O
 inclusive as execuções ruins.
 
 ```
-python -m fleet daily sigpub --association amupe --since 2026-12-17 --limit 2 --max-minutes 300
+python -m fleet daily sigpub --association amupe --since 2026-12-17 --limit 2 --max-minutes 300 --halfway halfway.json
 python -m fleet history sigpub --association amupe --since 2026-12-17
 ```
 
 - **Um dia por vez** ([`fleet/daily.py`](../../fleet/daily.py)): cada um vai da semeadura ao banco antes
-  de o próximo começar. Se o tempo acaba, perde-se o dia em andamento, não os anteriores.
+  de o próximo começar.
+- **O dia em que o tempo acaba continua na execução seguinte** ([`fleet/halfway.py`](../../fleet/halfway.py)),
+  mesmo que cada uma comece com o Redis vazio: o `--halfway` guarda num arquivo o que foi lido e o que
+  falta, e nenhuma página é pedida duas vezes. Com `--verdicts-only` esse arquivo tem códigos e
+  contagens, nunca o texto nem o título de uma matéria, porque vai para um branch público. Os minutos
+  dele na página contam desde o primeiro início, com a espera no meio.
+- **Uma falha abre uma issue** ([`scripts/daily_issue.sh`](../../scripts/daily_issue.sh)), uma por vez,
+  fechada pela próxima execução que terminar bem. Um [vigia](../../.github/workflows/watchdog.yml) também
+  a abre quando nenhuma execução começou em 30 horas: o GitHub as atrasa, 7 h 39 min em 22/12/2026.
 - **As tarefas mortas ganham mais uma rodada** no fim do dia, quando a falha passageira do site já
   passou. A que não era passageira morre de novo depois de um ou poucos pedidos.
 - **Um dia ruim é tentado de novo** nas chamadas seguintes, até `--max-tries` execuções (3). Depois

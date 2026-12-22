@@ -1,0 +1,24 @@
+name: Daily watchdog
+
+# A collection that never starts cannot say so. This one only asks GitHub whether it did.
+on:
+  schedule:
+    - cron: "23 22 * * *" # 19:23 in Brasília. On 22/12/2026 the 04:37 run was only created at 12:16.
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+jobs:
+  overdue:
+    name: Did the daily collection start?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/daily_issue.sh overdue 30
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

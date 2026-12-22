@@ -53,6 +53,10 @@ keep)
   git config user.name "github-actions[bot]"
   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
   git add "${files[@]}" fleet.db
+  # The day left halfway, if there is one; gone from the branch once it is over.
+  if [ -e halfway.json ] || git ls-files --error-unmatch halfway.json >/dev/null 2>&1; then
+    git add -A halfway.json
+  fi
   if git diff --cached --quiet; then
     echo "nothing new to save"
     exit 0

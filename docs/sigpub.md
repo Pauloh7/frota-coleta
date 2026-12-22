@@ -71,13 +71,20 @@ on GitHub Actions, and one more day while some are missing. The
 bad runs included.
 
 ```
-python -m fleet daily sigpub --association amupe --since 2026-12-17 --limit 2 --max-minutes 300
+python -m fleet daily sigpub --association amupe --since 2026-12-17 --limit 2 --max-minutes 300 --halfway halfway.json
 python -m fleet history sigpub --association amupe --since 2026-12-17
 ```
 
 - **One day at a time** ([`fleet/daily.py`](../fleet/daily.py)): each one goes from seeding to the
-  database before the next starts. Running out of time costs the day in progress, not the ones
-  before it.
+  database before the next starts.
+- **A day the time runs out on goes on in the next run** ([`fleet/halfway.py`](../fleet/halfway.py)),
+  though each one starts with an empty Redis: `--halfway` keeps in a file what was read and what is
+  left, and no page is asked twice. With `--verdicts-only` that file has codes and counts, never the
+  text or the title of an article, because it goes to a public branch. Its minutes on the page count
+  from the first start, the wait in between included.
+- **A failure opens an issue** ([`scripts/daily_issue.sh`](../scripts/daily_issue.sh)), one at a time,
+  closed by the next run that ends well. A [watchdog](../.github/workflows/watchdog.yml) opens it too
+  when no run started in 30 hours: GitHub starts them late, 7 h 39 min on 22/12/2026.
 - **Dead tasks get one more round** at the end of the day, when a passing failure of the site is
   over. One that was not passing dies again after a request or a few.
 - **A bad day is tried again** by the next calls, up to `--max-tries` runs (3). After that it stays

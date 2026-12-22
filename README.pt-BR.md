@@ -66,7 +66,7 @@ caminhada trouxe.
   a 2 com navegador pelas listagens que faltam.
 - **Histórico em MySQL**: todas as versões de cada item, e só os dias que faltam são coletados.
 - **Métricas e alertas** no Prometheus e no Grafana, cada regra de alerta com teste; **um trace por
-  tarefa** (OpenTelemetry, no Jaeger); 317 testes, parte deles com Redis, MySQL e Chromium de verdade,
+  tarefa** (OpenTelemetry, no Jaeger); 333 testes, parte deles com Redis, MySQL e Chromium de verdade,
   e mypy, no [CI](.github/workflows/ci.yml).
 
 ![Grafana durante uma execução: cerca de 40 pedidos por segundo, a fila subindo a 4.000 tarefas e caindo a zero, e as páginas que vieram bloqueadas ou incompletas.](docs/img/grafana.png)

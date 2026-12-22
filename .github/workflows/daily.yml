@@ -7,7 +7,8 @@ name: Daily collection
 
 on:
   schedule:
-    # 04:37 in Brasília. Not at the start of the hour, when GitHub delays scheduled runs the most.
+    # 04:37 in Brasília. Not at the start of the hour, when GitHub delays scheduled runs the most. It
+    # may still be late: the first one, on 22/12/2026, was created at 12:16.
     - cron: "37 7 * * *"
   workflow_dispatch:
 
@@ -53,10 +54,11 @@ jobs:
         run: bash scripts/data_branch.sh fetch
 
       # Yesterday, and one more day while some are missing. Red if a day it took is not proven complete.
+      # A day the time runs out on goes to halfway.json (codes and counts only), and the next run goes on.
       - name: Collect
         run: >
           python -m fleet daily sigpub --association amupe --since "$SINCE"
-          --limit 2 --max-minutes 300 --verdicts-only
+          --limit 2 --max-minutes 300 --verdicts-only --halfway data/halfway.json
 
       - name: Save the verdicts to the data branch
         if: ${{ !cancelled() }}
@@ -119,3 +121,19 @@ jobs:
           python -m fleet changes ncevp > ncevp.md
           cat ncevp.md >> "$GITHUB_STEP_SUMMARY"
           bash scripts/data_branch.sh keep ncevp.md
+
+  report:
+    name: Open or close the issue
+    needs: [collect, ncevp]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/daily_issue.sh result "${{ needs.collect.result }}" "${{ needs.ncevp.result }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

@@ -3,7 +3,8 @@
 Made for a scheduler (cron, GitHub Actions). Each day goes from seeding to the database before
 the next one starts, so running out of time costs the day in progress and not the ones before it:
 
-1. a day a previous call left halfway in Redis is taken up again, if Redis kept it;
+1. a day a previous call left halfway in Redis is taken up again, if Redis kept it or
+   `--halfway` brought it back (halfway.py);
 2. then the most recent day without a good verdict in the database, up to `limit` days. A day
    that already ended badly `max_tries` times is left for someone to look at;
 3. dead tasks get one more round after everything else is done: by then a passing failure of

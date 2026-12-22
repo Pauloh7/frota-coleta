@@ -299,6 +299,13 @@ class SigpubSource:
     min_interval_ms = 10_000
     browser_kinds: frozenset[str] = frozenset()
 
+    @staticmethod
+    def slim(data: dict) -> dict:
+        """A task's data without what the site wrote about the article: a title may name people."""
+        if "card" not in data:
+            return data
+        return {**data, "card": {k: data["card"][k] for k in ("code", "edition")}}
+
     def seed(self, run: str, **params: str) -> list[Task]:
         assoc, day = params["association"], params["day"]
         date.fromisoformat(day)

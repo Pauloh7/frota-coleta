@@ -64,7 +64,7 @@ type of work is a group, and the count the API gives per type must equal what th
   with a browser by the listings left.
 - **History in MySQL**: every version of each item, and only the missing days are collected.
 - **Metrics and alerts** in Prometheus and Grafana, with each alert rule tested; **a trace per task**
-  (OpenTelemetry, in Jaeger); 317 tests, some on real Redis, MySQL and Chromium, and mypy, in
+  (OpenTelemetry, in Jaeger); 333 tests, some on real Redis, MySQL and Chromium, and mypy, in
   [CI](.github/workflows/ci.yml).
 
 ![Grafana during a run: about 40 requests per second, the queue rising to 4,000 tasks and falling to zero, and the pages that came blocked or incomplete.](docs/img/grafana.png)

@@ -46,7 +46,7 @@ warn_redundant_casts = true
 # redis-py types every answer as bytes | str | ..., even with decode_responses=True, which is how
 # the fleet always opens it (cli._redis). Those modules read Redis answers on almost every line.
 [[tool.mypy.overrides]]
-module = ["fleet.queue", "fleet.state", "fleet.daily", "fleet.archive"]
+module = ["fleet.queue", "fleet.state", "fleet.daily", "fleet.halfway", "fleet.archive"]
 disable_error_code = ["arg-type", "index", "misc", "str-bytes-safe", "return-value", "list-item", "str-unpack"]
 
 [[tool.mypy.overrides]]

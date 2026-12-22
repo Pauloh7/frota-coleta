@@ -43,7 +43,7 @@ from prometheus_client import start_http_server
 from redis.asyncio import Redis
 from sqlalchemy import Engine, create_engine
 
-from . import archive, daily, state, storage, tracing
+from . import archive, daily, halfway, state, storage, tracing
 from .browser import Browser
 from .config import Config
 from .fetcher import HttpFetcher
@@ -176,6 +176,9 @@ async def _daily(config: Config, args: argparse.Namespace, until: date) -> int:
     fetcher = HttpFetcher(config.timeout_s, proxies=_proxies(config, r))
     try:
         await _purge(config, Queue(r))
+        back: list[str] = []
+        if args.halfway:
+            back = await halfway.load(r, args.halfway, keep_items=not args.verdicts_only)
         results = await daily.collect(
             r,
             engine,
@@ -191,6 +194,10 @@ async def _daily(config: Config, args: argparse.Namespace, until: date) -> int:
             stop=stop,
             association=args.association,
         )
+        if args.halfway:
+            over = {d.run for d in results if d.status != "running"}
+            left = dict.fromkeys([*back, *(d.run for d in results)])  # one put back may not have had its turn
+            await halfway.save(r, args.halfway, [x for x in left if x not in over], slim=args.verdicts_only)
     finally:
         await fetcher.close()
         await r.aclose()
@@ -309,6 +316,7 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--limit", type=int, default=1, help="how many days at most (default 1)")
             p.add_argument("--max-tries", type=int, default=3, help="give up on a day after this many bad runs")
             p.add_argument("--max-minutes", type=float, default=0, help="stop cleanly after this long (default: never)")
+            p.add_argument("--halfway", type=Path, help="keep here a day the time ran out on, and go on from it")
             p.add_argument("--verdicts-only", action="store_true", help="store the verdicts and not the items")
     ch = sub.add_parser("changes", help="what opened, left or changed between the last two ok runs, in Markdown")
     ch.add_argument("source", choices=sorted(SOURCES))
