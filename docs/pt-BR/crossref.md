@@ -10,6 +10,13 @@ DOI teve indexadas na [Crossref](https://www.crossref.org/) em cada dia. O prefi
 python -m fleet seed crossref --from 2026-12-17 --until 2026-12-19 [--prefix 10.1590]
 ```
 
+O workflow [Daily collection](../../.github/workflows/daily.yml) pega o dia anterior, e até mais dois
+enquanto faltar algum, e só guarda os vereditos:
+
+```
+python -m fleet daily crossref --since 2026-12-21 --limit 3 --max-minutes 20 --verdicts-only
+```
+
 Aqui não há páginas para interpretar, mas a pergunta é a mesma: a caminhada trouxe todas as obras?
 
 ## Como percorre

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One issue that says the daily collection needs a look: open while it does, closed when it is over.
-#   daily_issue.sh result <gazette> <north carolina>   the results of the jobs of a run
-#   daily_issue.sh overdue <hours>                     has a scheduled run started in the last <hours>?
+#   daily_issue.sh result <name>=<result>...   the results of the jobs of a run
+#   daily_issue.sh overdue <hours>             has a scheduled run started in the last <hours>?
 # Needs GH_TOKEN, GITHUB_REPOSITORY and RUN_URL.
 set -euo pipefail
 
@@ -23,13 +23,20 @@ report() {
 
 case "${1:-}" in
 result)
-  if [ "$2" = success ] && [ "$3" = success ]; then
+  shift
+  [ $# -gt 0 ] || { echo "result: no job given" >&2; exit 2; }
+  all_good=yes text=""
+  for job in "$@"; do
+    [ "${job##*=}" = success ] || all_good=no
+    text+="${job%=*}: **${job##*=}**. "
+  done
+  if [ "$all_good" = yes ]; then
     number="$(current)"
     if [ -n "$number" ]; then
-      gh issue close "$number" --comment "Both collections ended with a good verdict: $RUN_URL"
+      gh issue close "$number" --comment "Every collection ended with a good verdict: $RUN_URL"
     fi
   else
-    report "Gazette: **$2**. North Carolina: **$3**. The verdicts are in the summary of the run: $RUN_URL"
+    report "${text}The verdicts are in the summary of the run: $RUN_URL"
   fi
   ;;
 overdue)
@@ -46,7 +53,7 @@ overdue)
   fi
   ;;
 *)
-  echo "usage: daily_issue.sh result <gazette> <north carolina> | overdue <hours>" >&2
+  echo "usage: daily_issue.sh result <name>=<result>... | overdue <hours>" >&2
   exit 2
   ;;
 esac

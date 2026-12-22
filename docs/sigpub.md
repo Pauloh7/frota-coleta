@@ -88,6 +88,9 @@ python -m fleet history sigpub --association amupe --since 2026-12-17
 - **A failure opens an issue** ([`scripts/daily_issue.sh`](../scripts/daily_issue.sh)), one at a time,
   closed by the next run that ends well. A [watchdog](../.github/workflows/watchdog.yml) opens it too
   when no scheduled run started in 30 hours: GitHub starts them late, 7 h 39 min on 22/12/2026.
+- **A public page** ([`fleet/page.py`](../fleet/page.py)): `python -m fleet page` writes it from the
+  database, and [a workflow](../.github/workflows/page.yml) publishes it [here](https://pauloh7.github.io/scraping-fleet/)
+  after each collection, good or bad. Of the gazette it has only counts and verdicts.
 - **Dead tasks get one more round** at the end of the day, when a passing failure of the site is
   over. One that was not passing dies again after a request or a few.
 - **A bad day is tried again** by the next calls, up to `--max-tries` runs (3) of the same

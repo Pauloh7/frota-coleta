@@ -28,7 +28,8 @@ Cada dia é conferido contra os códigos impressos nos PDFs das edições daquel
 
 Agora ele roda [todo dia no GitHub Actions](docs/pt-BR/sigpub.md#coletado-todo-dia). O resultado de
 cada dia, inclusive dos ruins, vai para o
-[branch `data`](https://github.com/Pauloh7/scraping-fleet/tree/data).
+[branch `data`](https://github.com/Pauloh7/scraping-fleet/tree/data) e para a
+[página de resultados](https://pauloh7.github.io/scraping-fleet/pt.html).
 
 O [portal de fornecedores da Carolina do Norte](docs/pt-BR/ncevp.md), nos Estados Unidos, só mostra a
 listagem a um navegador. A frota abre um para isso e para mais nada: a listagem por clique, depois cada
@@ -66,7 +67,7 @@ caminhada trouxe.
   a 2 com navegador pelas listagens que faltam.
 - **Histórico em MySQL**: todas as versões de cada item, e só os dias que faltam são coletados.
 - **Métricas e alertas** no Prometheus e no Grafana, cada regra de alerta com teste; **um trace por
-  tarefa** (OpenTelemetry, no Jaeger); 338 testes, parte deles com Redis, MySQL e Chromium de verdade,
+  tarefa** (OpenTelemetry, no Jaeger); 350 testes, parte deles com Redis, MySQL e Chromium de verdade,
   e mypy, no [CI](.github/workflows/ci.yml).
 
 ![Grafana durante uma execução: cerca de 40 pedidos por segundo, a fila subindo a 4.000 tarefas e caindo a zero, e as páginas que vieram bloqueadas ou incompletas.](docs/img/grafana.png)

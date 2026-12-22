@@ -137,8 +137,15 @@ class CrossrefSource:
         agent = "fleet/0.2 (Crossref client" + (f"; mailto:{contact})" if contact else ")")
         return {"User-Agent": agent, "Accept": "application/json"}
 
+    @staticmethod
+    def slim(data: dict) -> dict:
+        """A task's data has only the day, the prefix and counts: nothing to leave out."""
+        return data
+
     def seed(self, run: str, **params: str) -> list[Task]:
         prefix = params.get("prefix", "10.1590")
+        # `daily` asks for one `day`; `seed`, for a range.
+        first, last = (params["day"], params["day"]) if "day" in params else (params["from"], params["until"])
         return [
             Task(
                 run=run,
@@ -147,7 +154,7 @@ class CrossrefSource:
                 url=page_url(self.base, prefix, day, "*", facet=True, rows=self.rows),
                 data={"prefix": prefix, "day": day},
             )
-            for day in days(params["from"], params["until"])
+            for day in days(first, last)
         ]
 
     def read(self, task: Task, response: Response) -> ReadResult:

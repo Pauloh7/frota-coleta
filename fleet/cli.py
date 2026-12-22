@@ -43,7 +43,7 @@ from prometheus_client import start_http_server
 from redis.asyncio import Redis
 from sqlalchemy import Engine, create_engine
 
-from . import archive, daily, halfway, state, storage, tracing
+from . import archive, daily, halfway, page, state, storage, tracing
 from .browser import Browser
 from .config import Config
 from .fetcher import HttpFetcher
@@ -163,6 +163,11 @@ async def _worker(config: Config, until_empty: bool) -> None:
         await r.aclose()
 
 
+def _collection(args: argparse.Namespace) -> dict[str, str]:
+    """What, besides the day, says which collection of a source collected by day it is."""
+    return {"association": args.association} if args.source == "sigpub" else {"prefix": args.prefix}
+
+
 async def _daily(config: Config, args: argparse.Namespace, until: date) -> int:
     """Exit code 0 only if every day it took ended with a good verdict."""
     engine = _engine(config)
@@ -192,7 +197,7 @@ async def _daily(config: Config, args: argparse.Namespace, until: date) -> int:
             max_minutes=args.max_minutes,
             keep_items=not args.verdicts_only,
             stop=stop,
-            association=args.association,
+            **_collection(args),
         )
         if args.halfway:
             over = {d.run for d in results if d.status != "running"}
@@ -308,20 +313,30 @@ def main(argv: list[str] | None = None) -> int:
     hi = sub.add_parser("history", help="print the days collected, in Markdown")
     for command in (da, hi):
         command_sources = command.add_subparsers(dest="source", required=True)
-        p = command_sources.add_parser("sigpub", help="a SIGPub gazette (diariomunicipal.com.br)")
-        p.add_argument("--association", required=True, help="e.g. amupe")
-        p.add_argument("--since", required=True, type=date.fromisoformat, help="YYYY-MM-DD")
-        p.add_argument("--until", type=date.fromisoformat, help="YYYY-MM-DD (default: yesterday, in Brasília)")
-        if command is da:
-            p.add_argument("--limit", type=int, default=1, help="how many days at most (default 1)")
-            p.add_argument(
-                "--max-tries", type=int, default=3, help="give up on a day after this many bad runs of the same reader"
-            )
-            p.add_argument("--max-minutes", type=float, default=0, help="stop cleanly after this long (default: never)")
-            p.add_argument("--halfway", type=Path, help="keep here a day the time ran out on, and go on from it")
-            p.add_argument("--verdicts-only", action="store_true", help="store the verdicts and not the items")
+        gazette = command_sources.add_parser("sigpub", help="a SIGPub gazette (diariomunicipal.com.br)")
+        gazette.add_argument("--association", required=True, help="e.g. amupe")
+        works = command_sources.add_parser("crossref", help="the works of a DOI prefix indexed on each day")
+        works.add_argument("--prefix", default="10.1590", help="default: 10.1590, SciELO Brazil")
+        for p in (gazette, works):
+            p.add_argument("--since", required=True, type=date.fromisoformat, help="YYYY-MM-DD")
+            p.add_argument("--until", type=date.fromisoformat, help="YYYY-MM-DD (default: yesterday, in Brasília)")
+            if command is da:
+                p.add_argument("--limit", type=int, default=1, help="how many days at most (default 1)")
+                p.add_argument(
+                    "--max-tries",
+                    type=int,
+                    default=3,
+                    help="give up on a day after this many bad runs of the same reader",
+                )
+                p.add_argument(
+                    "--max-minutes", type=float, default=0, help="stop cleanly after this long (default: never)"
+                )
+                p.add_argument("--halfway", type=Path, help="keep here a day the time ran out on, and go on from it")
+                p.add_argument("--verdicts-only", action="store_true", help="store the verdicts and not the items")
     ch = sub.add_parser("changes", help="what opened, left or changed between the last two ok runs, in Markdown")
     ch.add_argument("source", choices=sorted(SOURCES))
+    pg = sub.add_parser("page", help="write the public page of results, from the database")
+    pg.add_argument("--out", type=Path, default=Path("site"), help="the folder for it (default: site)")
     d = sub.add_parser("demo", help="run everything in one process against the target site")
     d.add_argument("--workers", type=int, default=4)
     d.add_argument("--faults", default="{}", help='JSON with the target site faults, e.g. {"p_5xx": 0.1}')
@@ -337,6 +352,9 @@ def main(argv: list[str] | None = None) -> int:
             "crossref": lambda: {"prefix": args.prefix, "from": args.start, "until": args.until},
         }[args.source]()
         asyncio.run(_seed(config, args.source, params))
+        return 0
+    if args.command == "page":
+        print(*page.build(_engine(config), args.out), sep="\n")
         return 0
     if args.command == "changes":
         print(_changes(config, args.source), end="")
@@ -356,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "daily":
         return asyncio.run(_daily(config, args, until))
     if args.command == "history":
-        records = storage.history(_engine(config), args.source, association=args.association)
+        records = storage.history(_engine(config), args.source, **_collection(args))
         print(daily.history_page(records, args.since, until), end="")
         return 0
     if args.command == "seed-missing":

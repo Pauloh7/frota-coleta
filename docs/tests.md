@@ -2,7 +2,7 @@
 
 # Tests
 
-`pytest -n 5`: 338 tests, about 45 s (22/12/2026). They use an in-memory Redis, and the ones with a
+`pytest -n 5`: 350 tests, about 45 s (22/12/2026). They use an in-memory Redis, and the ones with a
 browser need `playwright install --only-shell chromium`. With
 `TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
 **erased** before each test. [CI](../.github/workflows/ci.yml) does both, and also starts the
@@ -72,6 +72,9 @@ should and stays quiet just before.
   days, one after the other; a passing failure gets another round; a bad day is on record and is
   given up on, until the reader changes; every id that does not match is stored; out of time, it stops cleanly and the next call asks for nothing twice; no item is
   left behind with `--verdicts-only`; the page says which days are missing.
+- **Results page** ([`tests/test_page.py`](../tests/test_page.py)): bad and missing days are there; what
+  differs is marked in the chart; what a site wrote is escaped, and only links to the portal become links;
+  no script, and nothing loaded from elsewhere; both languages have the same texts.
 - **A day left halfway** ([`tests/test_halfway.py`](../tests/test_halfway.py)): stopped after 2, 100, 200
   and 215 requests, it goes on in an empty Redis, ends with the verdict of an uninterrupted day and asks
   for no page twice; the file has no title nor text of an article; a damaged file is ignored and the day

@@ -122,9 +122,49 @@ jobs:
           cat ncevp.md >> "$GITHUB_STEP_SUMMARY"
           bash scripts/data_branch.sh keep ncevp.md
 
+  # The works of SciELO Brazil indexed the day before, and up to two more days while some are missing.
+  crossref:
+    name: Collect Crossref
+    needs: ncevp
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 2s --health-retries 15
+    env:
+      FLEET_REDIS_URL: redis://127.0.0.1:6379/0
+      FLEET_DATABASE_URL: sqlite:///data/fleet.db
+      FLEET_CONCURRENCY: "1"
+      FLEET_TIMEOUT_S: "60"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install .
+
+      - name: History from the data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/data_branch.sh fetch
+
+      - name: Collect
+        run: python -m fleet daily crossref --since 2026-12-21 --limit 3 --max-minutes 20 --verdicts-only
+
+      - name: Save the verdicts to the data branch
+        if: ${{ !cancelled() }}
+        run: |
+          python -m fleet history crossref --since 2026-12-21 > crossref.md
+          cat crossref.md >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/data_branch.sh keep crossref.md
+
   report:
     name: Open or close the issue
-    needs: [collect, ncevp]
+    needs: [collect, ncevp, crossref]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -133,7 +173,7 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v7
-      - run: bash scripts/daily_issue.sh result "${{ needs.collect.result }}" "${{ needs.ncevp.result }}"
+      - run: bash scripts/daily_issue.sh result "Gazette=${{ needs.collect.result }}" "North Carolina=${{ needs.ncevp.result }}" "Crossref=${{ needs.crossref.result }}"
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

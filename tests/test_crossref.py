@@ -5,11 +5,13 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+from datetime import date
 
 import pytest
 from fastapi import FastAPI, Request
 
-from fleet import state
+from fleet import archive, daily, state, storage
+from fleet import page as results_page
 from fleet.config import Config
 from fleet.fetcher import HttpFetcher, Response
 from fleet.queue import Queue
@@ -63,6 +65,26 @@ async def test_days_walk_side_by_side_and_an_empty_day_is_confirmed(redis, monke
     assert v["listed"] == 300 and v["groups"] == 1 + 1 + 1  # the empty day is a group announced as 0
     empty = await collect(redis, monkeypatch, create_api({"2026-12-18": []}), "2026-12-18", "2026-12-18")
     assert empty["status"] == "confirmed_empty", empty
+
+
+async def test_daily_takes_the_missing_days_and_a_run_of_several_days_is_not_one(redis, engine, monkeypatch):
+    works = RECORDED["items"]
+    app = create_api({"2026-12-17": works[:250], "2026-12-18": works[250:300]})
+    await collect(redis, monkeypatch, app, "2026-12-17", "2026-12-18")  # by hand, both days in one run
+    assert len((await archive.store_runs(redis, engine, []))[0]) == 1
+    fetcher = HttpFetcher(timeout_s=10)
+    with serve(app) as base:
+        monkeypatch.setattr(SOURCE, "base", base)
+        days = date(2026, 12, 17), date(2026, 12, 18)
+        for expected in ([("2026-12-18", "ok", 50), ("2026-12-17", "ok", 250)], []):
+            results = await daily.collect(
+                redis, engine, fetcher, CONFIG, "crossref", *days, limit=3, keep_items=False, prefix="10.1590"
+            )
+            assert [(r.day, r.status, r.items) for r in results] == expected
+    await fetcher.close()
+    # Both may be created in the same second, so their order says nothing.
+    assert sorted(r.day for r in storage.history(engine, "crossref", prefix="10.1590")) == ["2026-12-17", "2026-12-18"]
+    assert [(d.day, d.read) for d in results_page.days(engine, "crossref")] == [("2026-12-18", 50), ("2026-12-17", 250)]
 
 
 @pytest.mark.parametrize("where", [0, 640, 1238])  # the first, one in the middle, the last
