@@ -10,16 +10,20 @@ Files in tests/data/sigpub/ (the pages are in Portuguese, as served):
 - search_1280884_2026-12-17_p2.html       page with an article from the extraordinary edition 4246a
 - article_107A818E.html                   article from the extraordinary edition
 - edition_4246a_extraordinary.pdf         the whole extraordinary edition (12 pages)
+- edition_4248_5_pages.pdf                pages 1, 39, 66, 81 and 251 of edition 4248 (21/12/2026): three cite
+                                          the code of another edition, and the last comes with null bytes
 - paginated.json                          what is known about the pages above (entity, total)
 """
 
 from __future__ import annotations
 
+import io
 import json
 import re
 from pathlib import Path
 
 import pytest
+from pypdf import PdfReader
 
 from fleet.sources.base import IncompletePage, Inconsistent, UnknownStructure
 from fleet.sources.sigpub import (
@@ -219,6 +223,28 @@ def test_real_pdf_edition():
     assert codes == [
         "075F810D", "1A8B75B9", "2B37F94F", "2C239EFE", "501CBE5E", "834D3E4E", "9E01F7F3", "BD95D7FF", "F298F6E3",
     ]  # fmt: skip
+
+
+def test_null_bytes_and_cited_codes_in_a_real_edition():
+    pdf = (DATA / "edition_4248_5_pages.pdf").read_bytes()
+    text = [p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages]
+    assert ["\0" in t for t in text] == [False, False, False, False, True]
+    codes = read_edition(pdf, "4248")
+    assert codes == [
+        "1586BBA4",
+        "1DE915CE",
+        "216C62CA",
+        "4574E066",
+        "6211F160",
+        "98B07B52",
+        "AAB99FCE",
+        "C032F146",
+        "C4443DF5",
+        "CBCB543E",
+        "ED31485D",
+    ]
+    for cited in ("C15619C0", "F6696290", "7651B222"):
+        assert cited in "".join(text) and cited not in codes
 
 
 def test_edition_with_another_number():

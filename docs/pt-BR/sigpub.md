@@ -26,7 +26,8 @@ Tarefas, na ordem em que uma publica a outra:
 3. **`article`**: a página de cada matéria. O rodapé de verificação tem que repetir o
    código, a data e a edição, e o corpo não pode estar vazio.
 4. **`edition`**: o PDF de cada edição que alguma matéria citou, uma vez por edição. Os
-   códigos identificadores do PDF são a conferência independente.
+   códigos identificadores do PDF são a conferência independente. Só valem os do rodapé de uma matéria:
+   uma matéria pode citar o código de outra.
 
 O veredito só sai `ok` se três coisas baterem com o PDF:
 - a soma dos totais que a busca anunciou por entidade;
@@ -60,7 +61,9 @@ Um pedido a cada 6 s ainda levou 429 nos dois dias coletados: 17/12/2026 (linha 
 pelas [leituras do ritmo no Redis](../../examples/pace_amupe_2026-12-18.md). Nas mesmas leituras, o piso
 aprendido com os 429 some uma hora depois, com a execução ainda em andamento: o `record_ok` só o
 renovava quando o valor mudava. Agora toda resposta o renova, e o intervalo mínimo deste site é de
-10 s. Um dia inteiro a 10 s: ainda não verificado.
+10 s. Um dia útil inteiro a 10 s:
+18/12/2026 de novo, no [GitHub Actions](https://github.com/Pauloh7/scraping-fleet/actions/runs/51057760258) em
+22/12/2026, `ok` com 606 de 606 em 135 minutos.
 
 ## Coletado todo dia
 
@@ -101,3 +104,10 @@ veredito, os horários e as contagens de linhas do banco estão em
 [`examples/verdict_amupe_2026-12-18.json`](../../examples/verdict_amupe_2026-12-18.json). A primeira
 coleta no GitHub Actions foi [iniciada à mão](https://github.com/Pauloh7/scraping-fleet/actions/runs/50882971890)
 no mesmo dia: 20/12 e 19/12/2026, um domingo e um sábado, os dois `confirmed_empty`, em 65 minutos.
+
+O diário de 21/12/2026 terminou primeiro [`suspect`](https://github.com/Pauloh7/scraping-fleet/actions/runs/51057760258), e a falha
+era do leitor de PDF. Da página 100 da edição 4248 em diante, o texto sai com um byte nulo junto de cada
+letra, então 150 códigos não foram vistos; e 3 códigos que matérias citam de outras edições foram tomados
+por matérias. Corrigidos os dois, essa edição dá 444 códigos e, com os 2 da outra do dia, os 446
+anunciados. A regra dá os mesmos códigos de antes nas edições inteiras 4246 (562) e 4247 (601)
+([contagens](../../examples/pdf_codes_2026-12-22.json)).

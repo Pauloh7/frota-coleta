@@ -55,8 +55,11 @@ def listed_codes() -> list[str]:
 
 
 def edition_pdf(number: str, codes: list[str]) -> bytes:
-    """A one-page PDF with the edition header and one identifier code per line."""
-    lines = [f"ANO XVII | Nº {number}", *(f"Código Identificador:{c}" for c in codes)]
+    """A one-page PDF with the edition header and the footer of each article."""
+    lines = [
+        f"ANO XVII | Nº {number}",
+        *(x for c in codes for x in ("Publicado por:", "Someone", f"Código Identificador:{c}")),
+    ]
     text = b"BT /F1 8 Tf 12 TL 40 800 Td " + b" ".join(b"(" + ln.encode("cp1252") + b") Tj T*" for ln in lines) + b" ET"
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
