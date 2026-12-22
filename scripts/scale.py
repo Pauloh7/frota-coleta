@@ -68,11 +68,11 @@ async def measure(workers: int, slots: int, sites: int, notices: int) -> dict:
     redis = Redis.from_url("redis://127.0.0.1:6390/0", decode_responses=True)
     queue = Queue(redis)
     try:
-        while True:  # every loop of every worker has said hello
+        while True:  # every worker is connected, looking for work
             try:
                 await queue.setup()
-                consumers = (await redis.xinfo_groups("fleet:tasks"))[0]["consumers"]
-                if consumers >= workers * slots:
+                hosts = {c["addr"].rsplit(":", 1)[0] for c in await redis.client_list() if c["cmd"] != "client|list"}
+                if len(hosts) >= workers:
                     break
             except RedisError as e:  # still starting
                 print("waiting:", type(e).__name__)

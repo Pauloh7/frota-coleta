@@ -5,8 +5,10 @@
 - Se o Redis cair, os workers saem com o erro e o compose ou o Kubernetes os reinicia até ele
   voltar. A execução só continua de onde estava se o Redis guardou os dados: no Kubernetes ele
   grava num volume; no compose, só o que o contêiner salvou.
-- A vaga fica com a tarefa enquanto espera a vez do site dela, então 8 workers em 32 sites renderam de 2,4 a
-  2,6 vezes o que rende um, e não 8 ([medido](measurements.md#mais-workers-22122026)).
+- Uma tarefa de várias requisições (uma sessão de navegador, ou uma página e o token do formulário dela) ainda
+  segura a vaga enquanto espera a vez de cada uma depois da primeira.
+- Workers da versão 1.0.0 e de uma posterior não podem rodar no mesmo Redis ao mesmo tempo: os antigos pegam
+  tarefa sem olhar o site. As tarefas que eles deixaram são aproveitadas.
 - Uma execução terminada e não gravada em 7 dias é apagada do Redis pela próxima semeadura. O
   `daily` grava cada dia sozinho; as semeadas à mão precisam do `store`.
 - O workflow diário começa com o Redis vazio. O dia em que o tempo acaba continua na execução seguinte,

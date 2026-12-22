@@ -2,7 +2,7 @@
 
 # Testes
 
-`pytest -n 5`: 352 testes, que levam cerca de 45 s (22/12/2026). Usam um Redis em memória, e os de
+`pytest -n 5`: 366 testes, que levam cerca de 45 s (22/12/2026). Usam um Redis em memória, e os de
 navegador precisam de `playwright install --only-shell chromium`.
 Com `TEST_REDIS_URL`, os de fila e os de ponta a ponta rodam contra um servidor de verdade,
 cujo banco é **apagado** antes de cada teste. O [CI](../../.github/workflows/ci.yml) faz os dois, e
@@ -28,6 +28,11 @@ quando deve e fica quieta logo antes.
   vale entre workers; 429 pausa o domínio; 429 seguidos alongam a pausa sem mexer no
   ritmo; a rajada de 429 conta uma vez; o piso aprendido, mantido enquanto há pedidos; sem 429, o intervalo volta ao
   mínimo.
+- **Escolha do site** ([`tests/test_sites.py`](../../tests/test_sites.py)): o site que não está na vez é pulado, e
+  vem assim que a vez chega; um site em pausa não para os outros; um site pequeno não espera um grande; 6 workers
+  em 60 tarefas nunca pegam a mesma; depois de cada uma de 150 operações sorteadas, toda tarefa está ou reservada
+  ou na lista do site dela; tarefas enfileiradas pela versão 1.0.0 não são esquecidas; vagas ociosas procuram
+  trabalho uma por vez.
 - **SIGPub** ([`tests/test_sigpub.py`](../../tests/test_sigpub.py)): páginas reais do diário da
   AMUPE, baixadas em 20/12/2026 (busca, listagem de um dia, listagem de duas páginas,
   busca vazia, matérias, o PDF extraordinário inteiro, 4 páginas do normal e 5

@@ -129,8 +129,10 @@ async def test_workers_releasing_at_the_same_time_do_not_duplicate_tasks(redis):
     for i in range(50):
         await queue.publish(task(f"http://target/notices/{i}"))
         await queue.reschedule(await queue.claim("c1", block_ms=10), "Server5xx: status 503", wait_s=0)
-    released = await asyncio.gather(*(queue.release_scheduled(batch=20) for _ in range(8)))
-    assert sum(released) == 50
+    released = 0
+    while moved := sum(await asyncio.gather(*(queue.release_scheduled(batch=20) for _ in range(8)))):
+        released += moved
+    assert released == 50
     assert await redis.xlen("fleet:tasks") == 50 and await redis.zcard("fleet:scheduled") == 0
 
 

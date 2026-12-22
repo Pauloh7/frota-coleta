@@ -5,8 +5,10 @@
 - If Redis goes away, the workers exit with the error and are restarted by compose or
   Kubernetes until it is back. The run goes on from where it was only if Redis kept its data:
   on Kubernetes it writes to a volume; on compose, only what its container saved.
-- A slot keeps its task while it waits for the turn of the task's site, so 8 workers over 32 sites were 2.4 to
-  2.6 times as fast as one, not 8 ([measured](measurements.md#more-workers-22122026)).
+- A task of several requests (a browser session, or a page and its form's token) still holds its slot while it
+  waits for the turn of each one after the first.
+- Workers of version 1.0.0 and of a later one must not run on the same Redis at the same time: the older ones take
+  tasks without looking at their site. Tasks they left behind are picked up.
 - A finished run not stored within 7 days is deleted from Redis by the next seed. `daily` stores
   each day by itself; runs seeded by hand need `store`.
 - The daily workflow starts with an empty Redis. A day the time runs out on goes on in the next run, but

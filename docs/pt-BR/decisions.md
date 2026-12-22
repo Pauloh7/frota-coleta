@@ -32,6 +32,21 @@ worker a tarefa de um que morreu.
 [os testes delas](tests.md), e não de uma biblioteca que outros mantêm. E o Redis é um ponto único: sem ele
 a frota para ([limitações](limitations.md)).
 
+## O worker escolhe o site, depois a tarefa
+
+Na versão 1.0.0 a vaga pegava a próxima tarefa do stream e só então esperava a vez do site dela. Com 8 workers em
+32 sites, as vagas passavam [de 62% a 65% do tempo](measurements.md#mais-workers-22122026) esperando, e um site em
+pausa por um 429 podia prender todas. Agora cada site tem a lista das suas tarefas, e o worker pega do site que
+está livre há mais tempo. Com 8 vagas por worker, 8 workers foram de 91 para 290 requisições por segundo.
+
+As tarefas continuam num stream só, e apenas a escolha mudou. Então o autoscaler ainda lê um número, e a tarefa de
+um worker morto volta como antes. A vez continua sendo pega antes de cada requisição, então escolher errado custa
+uma espera, e nunca uma requisição a mais.
+
+**O custo:** sem trabalho na fila, o worker pergunta ao Redis a cada 50 ms no máximo, em vez de ser acordado. E uma
+tarefa que entrasse no stream sem entrar na lista do site dela nunca rodaria, então há uma entrada só, e
+[um teste](tests.md) que confere isso depois de cada uma de 150 operações sorteadas.
+
 ## Sem Scrapy
 
 A documentação do Scrapy diz que ele
@@ -86,12 +101,9 @@ ali para um volume maior; um site a um pedido a cada 10 s não precisa dele.
 
 As partes que eu mudaria, na ordem em que espero que pesem. Nada disto foi construído nem testado.
 
-1. **Uma fila por site.** Hoje uma vaga pode ficar com a tarefa na mão enquanto espera a vez do site dela, e é
-   isso que [limita a frota primeiro](measurements.md#mais-workers-22122026). Com uma fila por site, o worker só
-   pegaria tarefa de site livre.
-2. **Redis com réplica e troca automática**, porque hoje ele é um ponto único.
-3. **Páginas cruas num armazenamento de objetos**, para ler de novo depois de uma correção sem pedir de novo
+1. **Redis com réplica e troca automática**, porque hoje ele é um ponto único.
+2. **Páginas cruas num armazenamento de objetos**, para ler de novo depois de uma correção sem pedir de novo
    ao site.
-4. **Itens no banco durante a execução.** Hoje eles ficam no Redis até o veredito, e a memória dele é o limite
+3. **Itens no banco durante a execução.** Hoje eles ficam no Redis até o veredito, e a memória dele é o limite
    de uma execução.
-5. **Um dono e um alerta para cada fonte**, porque com centenas de sites sempre há algum layout mudando.
+4. **Um dono e um alerta para cada fonte**, porque com centenas de sites sempre há algum layout mudando.

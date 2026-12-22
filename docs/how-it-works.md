@@ -4,8 +4,9 @@
 
 ```
                  ┌─────────────── Redis ───────────────┐
- seed ──▶        │ fleet:tasks, fleet:tasks:browser    │ ◀── XREADGROUP / XAUTOCLAIM
+ seed ──▶        │ fleet:tasks, fleet:tasks:browser    │ ◀── XCLAIM / XAUTOCLAIM
                  │   (streams, group fleet: two lanes) │
+                 │   …:sites, …:site:{domain}          │
                  │ fleet:scheduled[:browser] (retries) │
                  │ fleet:pace:{domain} (SET NX PX)     │
                  │ fleet:run:{id}:*  (state)           │
@@ -24,6 +25,9 @@
   through `XAUTOCLAIM` after the claim timeout. What must happen in one step (moving a due
   retry back to the stream, renewing only a claim still held, requeueing, purging) is a
   Lua script.
+- **The site first**: each site with tasks waiting has a list of them. A worker takes from the site that has been
+  free the longest and passes over the ones whose turn is not now, so no slot holds a task just to wait and a
+  site on pause does not stop the others. In each worker only one slot at a time looks for work.
 - **Lanes**: a task that needs a browser goes to `fleet:tasks:browser`, any other to `fleet:tasks`,
   and its retries stay in its lane. A worker serves the lanes in `FLEET_LANES`. The light image
   (286 MB, no Playwright) serves `http`; the browser image (1.12 GB, with Chromium) serves `browser`
