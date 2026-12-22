@@ -114,9 +114,14 @@ The database, the faults and Kubernetes are in [Running it](docs/running.md).
    edition labels and messages were only checked on AMUPE.
 2. **An Alertmanager**, so the alerts reach someone instead of waiting in Prometheus.
 
-[fingerprint-lab](https://github.com/Pauloh7/fingerprint-lab), a companion project, measures what
-scraping clients reveal (TLS, HTTP/2 and JavaScript fingerprints), curl_cffi and Playwright among
-them, the two clients this fleet uses.
+Two companion projects look at bot detection from each side:
+
+- [fingerprint-lab](https://github.com/Pauloh7/fingerprint-lab) measures what scraping clients reveal
+  (TLS, HTTP/2 and JavaScript fingerprints), curl_cffi and Playwright among them, the two clients this
+  fleet uses.
+- [sensor-readout](https://github.com/Pauloh7/sensor-readout) measures what the detector reads: it runs
+  a bot-detection script in an instrumented Chromium and reports the browser APIs it touches, and what
+  changed since the previous version, even when the script is obfuscated.
 
 ## License
 
