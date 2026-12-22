@@ -68,6 +68,11 @@ def _engine(config: Config) -> Engine:
     return create_engine(config.database_url)
 
 
+def _fetcher(config: Config, proxies: ProxyPool | None = None) -> HttpFetcher:
+    """One connection for each task at the same time: with fewer, the extra tasks only wait."""
+    return HttpFetcher(config.timeout_s, proxies=proxies, connections=config.concurrency)
+
+
 def _proxies(config: Config, redis: Redis) -> ProxyPool | None:
     if not config.proxies:
         return None
@@ -149,7 +154,7 @@ async def _worker(config: Config, until_empty: bool) -> None:
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
     r = _redis(config)
     proxies = _proxies(config, r)
-    fetcher = HttpFetcher(config.timeout_s, proxies=proxies)
+    fetcher = _fetcher(config, proxies)
     # Only where the browser lane is served: the light image has no Playwright at all.
     browser = Browser(config.browser_timeout_s, config.browser_sessions, proxies) if "browser" in config.lanes else None
     log.info("serving the lanes %s", ", ".join(config.lanes))
@@ -178,7 +183,7 @@ async def _daily(config: Config, args: argparse.Namespace, until: date) -> int:
     with suppress(NotImplementedError):  # Windows has no signal handlers in the event loop
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
     r = _redis(config)
-    fetcher = HttpFetcher(config.timeout_s, proxies=_proxies(config, r))
+    fetcher = _fetcher(config, _proxies(config, r))
     try:
         await _purge(config, Queue(r))
         back: list[str] = []
@@ -261,7 +266,7 @@ async def _demo(config: Config, workers: int, faults: str, count: int) -> int:
     await queue.setup()
     run_id = await state.create_run(r, queue, SOURCES["notices"], url=f"{base}/notices")
     start = time.perf_counter()
-    fetchers = [HttpFetcher(config.timeout_s) for _ in range(workers)]
+    fetchers = [_fetcher(config) for _ in range(workers)]
     await asyncio.gather(*(run(r, f, config, until_empty=True, name=f"demo-{i}") for i, f in enumerate(fetchers)))
     duration = time.perf_counter() - start
     for f in fetchers:
