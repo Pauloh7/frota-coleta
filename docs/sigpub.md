@@ -87,10 +87,11 @@ python -m fleet history sigpub --association amupe --since 2026-12-17
   from the first start, the wait in between included.
 - **A failure opens an issue** ([`scripts/daily_issue.sh`](../scripts/daily_issue.sh)), one at a time,
   closed by the next run that ends well. A [watchdog](../.github/workflows/watchdog.yml) opens it too
-  when no run started in 30 hours: GitHub starts them late, 7 h 39 min on 22/12/2026.
+  when no scheduled run started in 30 hours: GitHub starts them late, 7 h 39 min on 22/12/2026.
 - **Dead tasks get one more round** at the end of the day, when a passing failure of the site is
   over. One that was not passing dies again after a request or a few.
-- **A bad day is tried again** by the next calls, up to `--max-tries` runs (3). After that it stays
+- **A bad day is tried again** by the next calls, up to `--max-tries` runs (3) of the same
+  reader: once its code changes, a day it failed on gets new tries. After that it stays
   on the page as not proven, for someone to look at. The workflow is red when a day it took does
   not end with a good verdict.
 - **The pace belongs to the source**: at most one request every 10 s to this site, whatever the

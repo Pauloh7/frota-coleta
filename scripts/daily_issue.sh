@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One issue that says the daily collection needs a look: open while it does, closed when it is over.
 #   daily_issue.sh result <gazette> <north carolina>   the results of the jobs of a run
-#   daily_issue.sh overdue <hours>                     has any run started in the last <hours>?
+#   daily_issue.sh overdue <hours>                     has a scheduled run started in the last <hours>?
 # Needs GH_TOKEN, GITHUB_REPOSITORY and RUN_URL.
 set -euo pipefail
 
@@ -35,14 +35,14 @@ result)
 overdue)
   since="$(date -u -d "$2 hours ago" +%Y-%m-%dT%H:%M:%SZ)"
   # If GitHub does not answer, this stops here, red: no answer is not "no run".
-  runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?branch=main&per_page=1&created=%3E%3D$since" --jq .total_count)"
+  runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?event=schedule&branch=main&per_page=1&created=%3E%3D$since" --jq .total_count)"
   if ! [[ "$runs" =~ ^[0-9]+$ ]]; then
     echo "GitHub did not say how many runs there were: '$runs'" >&2
     exit 1
   fi
-  echo "$runs run(s) since $since"
+  echo "$runs scheduled run(s) since $since"
   if [ "$runs" -eq 0 ]; then
-    report "No daily collection started in the last $2 hours. Checked by $RUN_URL"
+    report "No scheduled daily collection started in the last $2 hours. Checked by $RUN_URL"
   fi
   ;;
 *)

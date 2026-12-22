@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 from datetime import date
+from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
-from fleet import cli, daily, state, storage
+from fleet import archive, cli, daily, state, storage
 from fleet.fetcher import Response
 from fleet.queue import Queue
-from fleet.sources import SOURCES
+from fleet.sources import SOURCES, reader_version
+from fleet.sources.base import ReadResult
 from fleet.storage import Item, Record, Run
 
 from .test_sigpub_end_to_end import ARCOVERDE, CONFIG, Gazette, no_waiting  # noqa: F401 (fixture)
@@ -96,6 +100,65 @@ async def test_a_bad_day_is_on_record_and_is_given_up_on_after_max_tries(redis, 
     records = storage.history(engine, "sigpub", association="amupe")
     assert [r.status for r in records] == ["suspect"] * 2
     assert count(engine, Item) == 0
+
+
+async def test_a_day_gets_new_tries_once_its_reader_changed(redis, engine, monkeypatch):
+    broken = Days({"2026-12-17": 10**6})
+    for reader in ("old", "older"):
+        with monkeypatch.context() as m:
+            m.setattr(state, "reader_version", lambda _source, reader=reader: reader)
+            m.setattr(daily, "reader_version", lambda _source, reader=reader: reader)
+            [result] = await collect(redis, engine, broken, D17, D17, max_tries=1)
+            assert result.status == "suspect"
+            assert await collect(redis, engine, broken, D17, D17, max_tries=1) == []
+    [result] = await collect(redis, engine, Days(), D17, D17, max_tries=1)
+    assert result.status == "ok"
+    assert [r.reader for r in storage.history(engine, "sigpub", association="amupe")] == [
+        "old",
+        "older",
+        reader_version("sigpub"),
+    ]
+
+
+async def test_a_bad_run_stored_before_the_reader_was_recorded_is_not_counted(redis, engine):
+    await collect(redis, engine, Days({"2026-12-17": 10**6}), D17, D17, max_tries=1)
+    with Session(engine) as session, session.begin():
+        run = session.scalars(select(Run)).one()
+        run.verdict = {k: v for k, v in run.verdict.items() if k != "reader"}
+    [result] = await collect(redis, engine, Days(), D17, D17, max_tries=1)
+    assert result.status == "ok"
+
+
+async def test_every_id_that_does_not_match_is_stored(redis, engine):
+    queue = Queue(redis)
+    await queue.setup()
+    run = await state.create_run(redis, queue, SOURCES["sigpub"], association="amupe", day="2026-12-17")
+    await queue.done(await queue.claim("w"))
+    listed = {f"{n:08X}": "1" for n in range(100)}
+    await state.record(redis, run, ReadResult([], ["1"], {"1": 100}, listed, [], ["e"], ["e"], ["F" * 8]))
+    shown = await state.verdict(redis, queue, run)
+    whole = await state.verdict(redis, queue, run, sample=None)
+    for name in ("missing_detail", "in_listing_not_in_check"):
+        assert (len(shown[name]), whole[name]) == (30, sorted(listed))
+    assert whole["in_check_not_in_listing"] == ["F" * 8]
+    await archive.store_runs(redis, engine, [run])
+    with Session(engine) as session:
+        assert session.get(Run, run).verdict["in_listing_not_in_check"] == sorted(listed)
+
+
+def test_the_reader_version_follows_the_code(tmp_path, monkeypatch):
+    module = sys.modules["fleet.sources.sigpub"]
+    code = Path(module.__file__).read_bytes().replace(b"\r\n", b"\n")
+    versions = []
+    for n, text in enumerate((code, code.replace(b"\n", b"\r\n"), code + b"# changed\n")):
+        copy = tmp_path / f"{n}.py"
+        copy.write_bytes(text)
+        monkeypatch.setattr(module, "__file__", str(copy))
+        reader_version.cache_clear()
+        versions.append(reader_version("sigpub"))
+    monkeypatch.undo()
+    reader_version.cache_clear()
+    assert versions[0] == versions[1] == reader_version("sigpub") != versions[2]
 
 
 async def test_out_of_time_it_stops_cleanly_and_the_next_call_goes_on(redis, engine, monkeypatch, caplog):

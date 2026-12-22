@@ -314,7 +314,9 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--until", type=date.fromisoformat, help="YYYY-MM-DD (default: yesterday, in Brasília)")
         if command is da:
             p.add_argument("--limit", type=int, default=1, help="how many days at most (default 1)")
-            p.add_argument("--max-tries", type=int, default=3, help="give up on a day after this many bad runs")
+            p.add_argument(
+                "--max-tries", type=int, default=3, help="give up on a day after this many bad runs of the same reader"
+            )
             p.add_argument("--max-minutes", type=float, default=0, help="stop cleanly after this long (default: never)")
             p.add_argument("--halfway", type=Path, help="keep here a day the time ran out on, and go on from it")
             p.add_argument("--verdicts-only", action="store_true", help="store the verdicts and not the items")

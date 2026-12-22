@@ -86,10 +86,11 @@ python -m fleet history sigpub --association amupe --since 2026-12-17
   dele na página contam desde o primeiro início, com a espera no meio.
 - **Uma falha abre uma issue** ([`scripts/daily_issue.sh`](../../scripts/daily_issue.sh)), uma por vez,
   fechada pela próxima execução que terminar bem. Um [vigia](../../.github/workflows/watchdog.yml) também
-  a abre quando nenhuma execução começou em 30 horas: o GitHub as atrasa, 7 h 39 min em 22/12/2026.
+  a abre quando nenhuma execução agendada começou em 30 horas: o GitHub as atrasa, 7 h 39 min em 22/12/2026.
 - **As tarefas mortas ganham mais uma rodada** no fim do dia, quando a falha passageira do site já
   passou. A que não era passageira morre de novo depois de um ou poucos pedidos.
-- **Um dia ruim é tentado de novo** nas chamadas seguintes, até `--max-tries` execuções (3). Depois
+- **Um dia ruim é tentado de novo** nas chamadas seguintes, até `--max-tries` execuções (3) do
+  mesmo leitor: quando o código dele muda, o dia em que ele falhou ganha tentativas novas. Depois
   disso ele fica na página como não provado, para alguém olhar. O workflow fica vermelho quando um
   dia que ele pegou não termina com veredito bom.
 - **O ritmo é da fonte**: no máximo um pedido a cada 10 s neste site, seja qual for a configuração

@@ -6,7 +6,7 @@ the next one starts, so running out of time costs the day in progress and not th
 1. a day a previous call left halfway in Redis is taken up again, if Redis kept it or
    `--halfway` brought it back (halfway.py);
 2. then the most recent day without a good verdict in the database, up to `limit` days. A day
-   that already ended badly `max_tries` times is left for someone to look at;
+   that already ended badly `max_tries` times with this same reader is left for someone to look at;
 3. dead tasks get one more round after everything else is done: by then a passing failure of
    the site is over, and one that was not passing dies again after a request or two;
 4. the verdict goes to the database, good or bad.
@@ -29,7 +29,7 @@ from . import state, storage
 from .config import Config
 from .fetcher import Fetcher
 from .queue import RUNS, Queue, run_key
-from .sources import SOURCES
+from .sources import SOURCES, reader_version
 from .state import GOOD_STATUSES
 from .worker import run as run_worker
 
@@ -70,7 +70,7 @@ def _next_day(
     for r in storage.history(engine, source, **params):
         if r.good:
             done.add(r.day)
-        else:
+        elif r.reader == reader_version(source):  # a bad run of a reader since changed says nothing of this one
             failures[r.day] += 1
     for d in storage.days_back(until, since):
         day = d.isoformat()
@@ -115,7 +115,7 @@ async def collect(
         finally:
             reporting.cancel()
             await asyncio.gather(reporting, return_exceptions=True)
-        return await state.verdict(redis, queue, run)
+        return await state.verdict(redis, queue, run, sample=None)
 
     try:
         halfway = await _open_runs(redis, queue, source, params)

@@ -122,6 +122,7 @@ class Record:
     items: int  # how many it read, stored or not
     minutes: float  # from its creation to the database
     reason: str
+    reader: str | None = None  # sources.reader_version; None before 22/12/2026
 
     @property
     def good(self) -> bool:
@@ -229,6 +230,7 @@ def history(engine: Engine, source: str, **params: str) -> list[Record]:
                 items=r.verdict["detailed"],
                 minutes=(r.stored_at - r.created_at).total_seconds() / 60,
                 reason=r.verdict.get("reason", ""),
+                reader=r.verdict.get("reader"),
             )
             for r in runs
             if {k: v for k, v in r.params.items() if k != "day"} == params

@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from redis.asyncio import Redis
 
 from .queue import RUNS, Queue, run_key
+from .sources import reader_version
 from .sources.base import ReadResult, Source
 
 GOOD_STATUSES = ("ok", "confirmed_empty")
@@ -76,11 +77,13 @@ async def items(redis: Redis, run: str) -> list[dict]:
     return sorted((json.loads(v) for v in raw.values()), key=lambda i: (len(i["id"]), i["id"]))
 
 
-def _sample(values, n: int = 30) -> list[str]:
-    return sorted(values, key=lambda v: (len(v), v))[:n]
+def _by_id(values) -> list[str]:
+    return sorted(values, key=lambda v: (len(v), v))
 
 
-async def verdict(redis: Redis, queue: Queue, run: str) -> dict:
+async def verdict(redis: Redis, queue: Queue, run: str, sample: int | None = 30) -> dict:
+    """The lists of ids that do not match have up to `sample` of them. None, for the database, is all."""
+
     def k(name: str) -> str:
         return run_key(run, name)
 
@@ -145,19 +148,20 @@ async def verdict(redis: Redis, queue: Queue, run: str) -> dict:
         "status": status,
         "reason": reason,
         "source": meta["source"],
+        "reader": reader_version(meta["source"]),
         "params": json.loads(meta["params"]),
         "created_at": meta["created_at"],
         "groups": len(groups),
         "announced_total": total,
         "listed": len(ids),
         "detailed": len(detailed),
-        "groups_without_total": _sample(unannounced),
-        "mismatched_groups": dict(sorted(mismatched.items())[:30]),
-        "missing_detail": _sample(ids - detailed),
-        "details_not_listed": _sample(detailed - ids),
+        "groups_without_total": _by_id(unannounced)[:sample],
+        "mismatched_groups": dict(sorted(mismatched.items())[:sample]),
+        "missing_detail": _by_id(ids - detailed)[:sample],
+        "details_not_listed": _by_id(detailed - ids)[:sample],
         "checks": {"expected": len(checks_expected), "read": len(checks_read), "ids": len(check_ids)},
-        "in_check_not_in_listing": _sample(check_ids - ids),
-        "in_listing_not_in_check": _sample(ids - check_ids) if checks_expected else [],
+        "in_check_not_in_listing": _by_id(check_ids - ids)[:sample],
+        "in_listing_not_in_check": _by_id(ids - check_ids)[:sample] if checks_expected else [],
         "open_tasks": open_tasks,
         "dead_tasks": len(dead),
         "dead_by_reason": _count_reasons(dead),
