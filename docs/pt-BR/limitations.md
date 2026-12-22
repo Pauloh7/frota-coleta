@@ -7,8 +7,10 @@
   grava num volume; no compose, só o que o contêiner salvou.
 - Uma execução terminada e não gravada em 7 dias é apagada do Redis pela próxima semeadura. O
   `daily` grava cada dia sozinho; as semeadas à mão precisam do `store`.
-- O workflow diário começa com o Redis vazio, então um dia interrompido pelo limite de tempo
-  recomeça do zero. Com um Redis que dura, o `daily` continua de onde parou.
+- O workflow diário começa com o Redis vazio. O dia em que o tempo acaba continua na execução seguinte,
+  mas o de uma máquina perdida, ou parada pelo GitHub, recomeça do último ponto salvo.
+- O GitHub atrasa as execuções agendadas: a primeira, marcada para as 04:37 de 22/12/2026, foi criada às
+  12:16. O vigia que avisa quando nenhuma começou também é agendado pelo GitHub.
 - Os manifestos do Kubernetes não têm banco de dados, nem Prometheus, nem Grafana: os pods expõem `/metrics` e têm
   as anotações de costume, mas nada ali as lê.
 - Ler o PDF da edição de 467 páginas leva cerca de 42 s. A reserva é renovada nesse tempo
