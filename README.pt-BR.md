@@ -119,9 +119,14 @@ O código, os nomes e as mensagens estão em inglês. Os textos que o leitor pro
    rótulos de edição e as mensagens só foram conferidos na AMUPE.
 2. **Um Alertmanager**, para os alertas chegarem a alguém em vez de esperar no Prometheus.
 
-O [fingerprint-lab](https://github.com/Pauloh7/fingerprint-lab), projeto irmão, mede o que os
-clientes de raspagem revelam (impressões de TLS, HTTP/2 e JavaScript), entre eles o curl_cffi e o
-Playwright, os dois que esta frota usa.
+Dois projetos irmãos olham a detecção de bots, um de cada lado:
+
+- O [fingerprint-lab](https://github.com/Pauloh7/fingerprint-lab) mede o que os clientes de raspagem
+  revelam (impressões de TLS, HTTP/2 e JavaScript), entre eles o curl_cffi e o Playwright, os dois que
+  esta frota usa.
+- O [sensor-readout](https://github.com/Pauloh7/sensor-readout) mede o que o detector lê: roda um script
+  de detecção de bots num Chromium instrumentado e mostra as APIs do navegador que ele toca, e o que
+  mudou desde a versão anterior, mesmo com o script ofuscado.
 
 ## Licença
 
