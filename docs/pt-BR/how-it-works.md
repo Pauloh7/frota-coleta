@@ -4,8 +4,9 @@
 
 ```
                  ┌─────────────── Redis ───────────────┐
- seed ──▶        │ fleet:tasks, fleet:tasks:browser    │ ◀── XREADGROUP / XAUTOCLAIM
+ seed ──▶        │ fleet:tasks, fleet:tasks:browser    │ ◀── XCLAIM / XAUTOCLAIM
                  │   (streams, grupo fleet: 2 faixas)  │
+                 │   …:sites, …:site:{domínio}         │
                  │ fleet:scheduled[:browser] (retentar)│
                  │ fleet:pace:{domínio} (SET NX PX)    │
                  │ fleet:run:{id}:*  (estado)          │
@@ -24,6 +25,9 @@
   morreu vai para outro com `XAUTOCLAIM` depois do prazo de reserva. O que precisa
   acontecer de uma vez só (devolver ao stream uma tarefa agendada, renovar só a reserva que
   ainda é sua, reenfileirar, limpar) é um script Lua.
+- **Primeiro o site**: cada site com tarefas esperando tem a lista delas. O worker pega do site que está livre há
+  mais tempo e pula os que não estão na vez, então nenhuma vaga segura uma tarefa só para esperar, e um site em
+  pausa não para os outros. Em cada worker, só uma vaga por vez procura trabalho.
 - **Faixas**: a tarefa que precisa de navegador vai para `fleet:tasks:browser`, as outras para
   `fleet:tasks`, e as novas tentativas ficam na faixa dela. O worker atende as faixas de `FLEET_LANES`.
   A imagem leve (286 MB, sem Playwright) atende `http`; a de navegador (1,12 GB, com Chromium) atende

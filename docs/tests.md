@@ -2,7 +2,7 @@
 
 # Tests
 
-`pytest -n 5`: 352 tests, about 45 s (22/12/2026). They use an in-memory Redis, and the ones with a
+`pytest -n 5`: 366 tests, about 45 s (22/12/2026). They use an in-memory Redis, and the ones with a
 browser need `playwright install --only-shell chromium`. With
 `TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
 **erased** before each test. [CI](../.github/workflows/ci.yml) does both, and also starts the
@@ -28,6 +28,11 @@ should and stays quiet just before.
   pacing holds across workers; a 429 pauses the domain; 429s in a row lengthen the pause without
   changing the pace; a burst of 429s counts once; the learned floor, kept while there are requests; without 429s, the
   interval returns to the minimum.
+- **Choice of the site** ([`tests/test_sites.py`](../tests/test_sites.py)): a site whose turn is not now is passed
+  over and comes as soon as its turn does; a site on pause does not stop the others; a small site does not wait
+  for a big one; 6 workers over 60 tasks never get the same one; after each of 150 random operations every task
+  is either claimed or in the list of its site; tasks queued by version 1.0.0 are not forgotten; idle slots look
+  for work one at a time.
 - **SIGPub** ([`tests/test_sigpub.py`](../tests/test_sigpub.py)): real pages of the AMUPE
   gazette, downloaded on 20/12/2026 (search, one day's listing, a two-page listing, an
   empty search, articles, the whole extraordinary PDF, 4 pages of the regular one, and 5

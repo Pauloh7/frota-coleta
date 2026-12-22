@@ -1,29 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" role="img" aria-label="Requests per second with 1, 2, 4 and 8 workers" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" role="img" aria-label="Requests per second with 1, 2, 4 and 8 workers, before and after the workers started to choose a task by its site" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
 <rect x="1" y="1" width="898" height="418" rx="12" fill="#ffffff" stroke="#d0d7de"/>
 <text x="30" y="40" font-size="19" font-weight="600" fill="#1f2328">Requests per second, by number of workers</text>
 <path d="M80 350H590" stroke="#d0d7de"/><text x="70" y="355" text-anchor="end" font-size="14" fill="#57606a">0</text>
-<path d="M80 260H590" stroke="#d0d7de"/><text x="70" y="265" text-anchor="end" font-size="14" fill="#57606a">100</text>
-<path d="M80 170H590" stroke="#d0d7de"/><text x="70" y="175" text-anchor="end" font-size="14" fill="#57606a">200</text>
-<path d="M80 80H590" stroke="#d0d7de"/><text x="70" y="85" text-anchor="end" font-size="14" fill="#57606a">300</text>
+<path d="M80 260H590" stroke="#d0d7de"/><text x="70" y="265" text-anchor="end" font-size="14" fill="#57606a">200</text>
+<path d="M80 170H590" stroke="#d0d7de"/><text x="70" y="175" text-anchor="end" font-size="14" fill="#57606a">400</text>
+<path d="M80 80H590" stroke="#d0d7de"/><text x="70" y="85" text-anchor="end" font-size="14" fill="#57606a">600</text>
 <text x="80" y="374" text-anchor="middle" font-size="14" fill="#57606a">1</text>
 <text x="150" y="374" text-anchor="middle" font-size="14" fill="#57606a">2</text>
 <text x="290" y="374" text-anchor="middle" font-size="14" fill="#57606a">4</text>
 <text x="570" y="374" text-anchor="middle" font-size="14" fill="#57606a">8</text>
-<text x="325" y="400" text-anchor="middle" font-size="14" fill="#57606a">workers</text>
-<path d="M80 255.0L150 208.0L290 177.5L570 118.6" fill="none" stroke="#0969da" stroke-width="2.5"/>
-<circle cx="80" cy="255.0" r="4.5" fill="#0969da"/>
-<circle cx="150" cy="208.0" r="4.5" fill="#0969da"/>
-<circle cx="290" cy="177.5" r="4.5" fill="#0969da"/>
-<circle cx="570" cy="118.6" r="4.5" fill="#0969da"/>
-<text x="590" y="119" font-size="18" font-weight="600" fill="#0969da">257</text><text x="590" y="138" font-size="14" fill="#1f2328">32 sites, 32 slots per worker</text>
-<path d="M80 318.5L150 290.4L290 280.2L570 268.5" fill="none" stroke="#bc4c00" stroke-width="2.5"/>
-<circle cx="80" cy="318.5" r="4.5" fill="#bc4c00"/>
-<circle cx="150" cy="290.4" r="4.5" fill="#bc4c00"/>
-<circle cx="290" cy="280.2" r="4.5" fill="#bc4c00"/>
-<circle cx="570" cy="268.5" r="4.5" fill="#bc4c00"/>
-<text x="590" y="268" font-size="18" font-weight="600" fill="#bc4c00">91</text><text x="590" y="287" font-size="14" fill="#1f2328">32 sites, 8 slots per worker</text>
-<path d="M80 332.8L570 332.7" fill="none" stroke="#57606a" stroke-width="2.5"/>
-<circle cx="80" cy="332.8" r="4.5" fill="#57606a"/>
-<circle cx="570" cy="332.7" r="4.5" fill="#57606a"/>
-<text x="590" y="333" font-size="18" font-weight="600" fill="#57606a">19</text><text x="590" y="352" font-size="14" fill="#1f2328">1 site: the pace holds</text>
+<text x="325" y="400" text-anchor="middle" font-size="14" fill="#57606a">workers</text><text x="870" y="400" text-anchor="end" font-size="14" fill="#57606a">dashed: before, when a slot waited for its site</text>
+<path d="M80 302.5L150 279.0L290 263.7L570 234.3" fill="none" stroke="#0969da" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.6"/>
+<path d="M80 301.1L150 255.0L290 171.7L570 106.6" fill="none" stroke="#0969da" stroke-width="2.5"/>
+<circle cx="80" cy="301.1" r="4.5" fill="#0969da"/>
+<circle cx="150" cy="255.0" r="4.5" fill="#0969da"/>
+<circle cx="290" cy="171.7" r="4.5" fill="#0969da"/>
+<circle cx="570" cy="106.6" r="4.5" fill="#0969da"/>
+<text x="590" y="107" font-size="18" font-weight="600" fill="#0969da">541<tspan font-size="14" font-weight="400"> (was 257)</tspan></text><text x="590" y="126" font-size="14" fill="#1f2328">32 sites, 32 slots per worker</text>
+<path d="M80 334.2L150 320.2L290 315.1L570 309.2" fill="none" stroke="#bc4c00" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.6"/>
+<path d="M80 333.4L150 317.0L290 283.6L570 219.5" fill="none" stroke="#bc4c00" stroke-width="2.5"/>
+<circle cx="80" cy="333.4" r="4.5" fill="#bc4c00"/>
+<circle cx="150" cy="317.0" r="4.5" fill="#bc4c00"/>
+<circle cx="290" cy="283.6" r="4.5" fill="#bc4c00"/>
+<circle cx="570" cy="219.5" r="4.5" fill="#bc4c00"/>
+<text x="590" y="220" font-size="18" font-weight="600" fill="#bc4c00">290<tspan font-size="14" font-weight="400"> (was 91)</tspan></text><text x="590" y="239" font-size="14" fill="#1f2328">32 sites, 8 slots per worker</text>
+<path d="M80 341.5L570 341.4" fill="none" stroke="#57606a" stroke-width="2.5"/>
+<circle cx="80" cy="341.5" r="4.5" fill="#57606a"/>
+<circle cx="570" cy="341.4" r="4.5" fill="#57606a"/>
+<text x="590" y="341" font-size="18" font-weight="600" fill="#57606a">19</text><text x="590" y="360" font-size="14" fill="#1f2328">1 site: the pace holds</text>
 </svg>

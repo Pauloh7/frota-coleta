@@ -56,6 +56,8 @@ caminhada trouxe.
   worker morre, outro assume a tarefa dele.
 - **Um ritmo que a frota inteira respeita**: diminui quando o site responde 429, guarda o limite que
   encontrou e fica abaixo dele enquanto a execução dura.
+- **Nenhuma vaga espera um site**: o worker só pega tarefa de um site que pode receber pedido agora, então um
+  site em pausa não para os outros.
 - **Nova tentativa só para o que é passageiro**: um erro de rede volta mais tarde; um layout
   desconhecido para na hora, para alguém olhar.
 - **Navegador só quando precisa** (Playwright): cada fonte diz que páginas pedem um. Essas vão para uma
@@ -69,7 +71,7 @@ caminhada trouxe.
   a 2 com navegador pelas listagens que faltam.
 - **Histórico em MySQL**: todas as versões de cada item, e só os dias que faltam são coletados.
 - **Métricas e alertas** no Prometheus e no Grafana, cada regra de alerta com teste; **um trace por
-  tarefa** (OpenTelemetry, no Jaeger); 352 testes, parte deles com Redis, MySQL e Chromium de verdade,
+  tarefa** (OpenTelemetry, no Jaeger); 366 testes, parte deles com Redis, MySQL e Chromium de verdade,
   e mypy, no [CI](.github/workflows/ci.yml).
 
 ![Grafana durante uma execução: cerca de 40 pedidos por segundo, a fila subindo a 4.000 tarefas e caindo a zero, e as páginas que vieram bloqueadas ou incompletas.](docs/img/grafana.png)
@@ -79,11 +81,11 @@ das páginas bloqueadas de propósito. Uma listagem veio truncada nas 5 tentativ
 `incomplete`, 5.980 de 6.000. Mandar só essa tarefa de volta levou a `ok`, com 6.000 de 6.000
 ([os dois vereditos](examples/requeue_dead_2026-12-21.json)).
 
-Com mais workers ela coleta mais sites ao mesmo tempo, e nunca pressiona mais um site: com um site só, 8
-workers fazem as mesmas 19 requisições por segundo que 1
-([como foi medido, e o que limita](docs/pt-BR/measurements.md#mais-workers-22122026)).
+Com mais workers ela coleta mais sites ao mesmo tempo, e nunca pressiona mais um site. Com 32 sites, 8
+workers de 8 vagas são 7,9 vezes mais rápidos que 1; com um site só, fazem as mesmas 19 requisições por segundo
+([como foi medido, e o que limitava antes](docs/pt-BR/measurements.md#mais-workers-22122026)).
 
-![Requisições por segundo com 1, 2, 4 e 8 workers: com 32 sites vai de 106 a 257 com 32 vagas por worker e de 35 a 91 com 8; com um site fica em 19.](docs/img/scale.pt-BR.svg)
+![Requisições por segundo com 1, 2, 4 e 8 workers: com 32 sites vai de 109 a 541 com 32 vagas por worker e de 37 a 290 com 8; com um site fica em 19.](docs/img/scale.pt-BR.svg)
 
 ## Experimentar
 

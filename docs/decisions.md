@@ -32,6 +32,22 @@ dead worker to another one.
 [their tests](tests.md), and not of a library that others maintain. And Redis is a single point: without
 it the fleet stops ([limitations](limitations.md)).
 
+## A worker chooses the site, then the task
+
+In version 1.0.0 a slot took the next task of the stream and then waited for the turn of its site. With 8 workers
+over 32 sites the slots spent [62% to 65% of their time](measurements.md#more-workers-22122026) waiting, and a
+site on pause after a 429 could hold all of them. Now each site has a list of its tasks, and a worker takes from
+the site that has been free the longest. With 8 slots per worker, 8 workers went from 91 to 290 requests per
+second.
+
+The tasks stay in one stream, and only the choice changed. So the autoscaler still reads one number, and the task
+of a dead worker comes back as before. The turn is still taken before each request, so choosing wrong costs a
+wait and never an extra request.
+
+**The cost:** a worker asks Redis for work every 50 ms at most when there is none, instead of being woken up. And a
+task that enters the stream without entering the list of its site would never run, so there is a single way in,
+and [a test](tests.md) that checks it after each of 150 random operations.
+
 ## No Scrapy
 
 Scrapy's documentation says it
@@ -85,11 +101,8 @@ there for a larger volume; one site at one request every 10 s does not need it.
 
 The parts I would change, in the order in which I expect them to matter. None of this is built or tested.
 
-1. **A queue per site.** Today a slot can hold a task while it waits for the turn of its site, and that is
-   what [limits the fleet first](measurements.md#more-workers-22122026). With a queue per site, a worker would
-   only take a task whose site is free.
-2. **Redis with a replica and failover**, because today it is a single point.
-3. **Raw pages in object storage**, to read them again after a fix without asking the site again.
-4. **Items to the database during the run.** Today they stay in Redis until the verdict, and its memory is
+1. **Redis with a replica and failover**, because today it is a single point.
+2. **Raw pages in object storage**, to read them again after a fix without asking the site again.
+3. **Items to the database during the run.** Today they stay in Redis until the verdict, and its memory is
    the limit of a run.
-5. **An owner and an alert for each source**, because with hundreds of sites some layout is always changing.
+4. **An owner and an alert for each source**, because with hundreds of sites some layout is always changing.

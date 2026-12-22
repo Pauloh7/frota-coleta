@@ -54,6 +54,8 @@ type of work is a group, and the count the API gives per type must equal what th
   dies, another one takes its task over.
 - **A pace the whole fleet respects**: it slows down when the site answers 429, remembers the limit
   it found, and stays below it while the run lasts.
+- **No slot waits for a site**: a worker only takes a task whose site can be asked now, so a site on
+  pause does not stop the others.
 - **Retries only for what is transient**: a network error comes back later; an unknown layout stops
   at once, for someone to look.
 - **A browser only when needed** (Playwright): each source says which pages ask for one. Those go to a
@@ -67,7 +69,7 @@ type of work is a group, and the count the API gives per type must equal what th
   with a browser by the listings left.
 - **History in MySQL**: every version of each item, and only the missing days are collected.
 - **Metrics and alerts** in Prometheus and Grafana, with each alert rule tested; **a trace per task**
-  (OpenTelemetry, in Jaeger); 352 tests, some on real Redis, MySQL and Chromium, and mypy, in
+  (OpenTelemetry, in Jaeger); 366 tests, some on real Redis, MySQL and Chromium, and mypy, in
   [CI](.github/workflows/ci.yml).
 
 ![Grafana during a run: about 40 requests per second, the queue rising to 4,000 tasks and falling to zero, and the pages that came blocked or incomplete.](docs/img/grafana.png)
@@ -77,11 +79,11 @@ and 3% of the pages blocked on purpose. One listing came truncated in all of its
 verdict said so: `incomplete`, 5,980 of 6,000. Sending only that task back turned it into `ok`, with
 6,000 of 6,000 ([both verdicts](examples/requeue_dead_2026-12-21.json)).
 
-With more workers it collects more sites at the same time, and never pushes one site harder: with one
-site, 8 workers make the same 19 requests per second as 1
-([how it was measured, and what limits it](docs/measurements.md#more-workers-22122026)).
+With more workers it collects more sites at the same time, and never pushes one site harder. With 32 sites,
+8 workers of 8 slots are 7.9 times as fast as 1; with one site, they make the same 19 requests per second
+([how it was measured, and what limited it before](docs/measurements.md#more-workers-22122026)).
 
-![Requests per second with 1, 2, 4 and 8 workers: with 32 sites it goes from 106 to 257 with 32 slots per worker and from 35 to 91 with 8; with one site it stays at 19.](docs/img/scale.svg)
+![Requests per second with 1, 2, 4 and 8 workers: with 32 sites it goes from 109 to 541 with 32 slots per worker and from 37 to 290 with 8; with one site it stays at 19.](docs/img/scale.svg)
 
 ## Try it
 
