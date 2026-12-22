@@ -94,6 +94,9 @@ class Worker:
         self.browser = browser
         self.config = config
         self.in_progress: set[asyncio.Task[str]] = set()
+        # One slot at a time looks for work: with none ready, all of them would ask Redis at once.
+        self.claiming = asyncio.Lock()
+        self.drained = False  # nothing left in the lanes, for `until_empty`
 
     def _backoff(self, attempts: int) -> float:
         base = min(self.config.backoff_max_s, self.config.backoff_base_s * 2**attempts)
@@ -292,14 +295,16 @@ class Worker:
 
     async def loop(self, consumer: str, until_empty: bool, stop: asyncio.Event) -> None:
         while not stop.is_set():
-            await self.queue.release_scheduled()
-            claim = await self.queue.claim(consumer, block_ms=200)
-            if claim is None:
-                metrics.PENDING.set(await self.queue.pending())
-                # Its own lanes: a worker without a browser does not wait for the browser's tasks.
-                if until_empty and await self.queue.pending(self.queue.lanes) == 0:
+            async with self.claiming:
+                if stop.is_set() or self.drained:
                     return
-                continue
+                await self.queue.release_scheduled()
+                claim = await self.queue.claim(consumer, block_ms=200)
+                if claim is None:
+                    metrics.PENDING.set(await self.queue.pending())
+                    # Its own lanes: a worker without a browser does not wait for the browser's tasks.
+                    self.drained = until_empty and await self.queue.pending(self.queue.lanes) == 0
+                    continue
             if stop.is_set():  # it arrived while this loop was already leaving
                 await self.queue.hand_back(claim)
                 return
@@ -327,7 +332,7 @@ async def run(
     name: str | None = None,
     browser: Browser | None = None,
 ) -> None:
-    queue = Queue(redis, config.claim_timeout_ms, config.lanes)
+    queue = Queue(redis, config.claim_timeout_ms, config.lanes, config.domain_interval_ms)
     await queue.setup()
     worker = Worker(redis, queue, fetcher, config, browser)
     stop = stop or asyncio.Event()

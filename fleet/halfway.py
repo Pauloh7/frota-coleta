@@ -21,7 +21,7 @@ from typing import Any
 
 from redis.asyncio import Redis
 
-from .queue import LANES, RUN_KEYS, RUNS, Queue, failure_class, lane_of, run_key, scheduled, stream
+from .queue import LANES, RUN_KEYS, RUNS, Queue, failure_class, run_key, scheduled, stream
 from .sources import SOURCES
 from .tasks import Task
 
@@ -104,7 +104,8 @@ async def load(redis: Redis, path: Path, *, keep_items: bool) -> list[str]:
     except (ValueError, KeyError, TypeError) as e:
         log.warning("%s cannot be used, the day starts over: %s", path, e)
         return []
-    await Queue(redis).setup()
+    queue = Queue(redis)
+    await queue.setup()
     back = []
     for entry, tasks in parsed:
         run = entry["run"]
@@ -120,7 +121,7 @@ async def load(redis: Redis, path: Path, *, keep_items: bool) -> list[str]:
                 else:
                     p.sadd(run_key(run, name), *value)
             for task in tasks:
-                p.xadd(stream(lane_of(task)), {"task": task.model_dump_json()})
+                await queue.add(task, p)
             p.zadd(RUNS, {run: entry["seeded"]})
             await p.execute()
         log.info("run %s is back, with %d tasks left", run, len(tasks))
