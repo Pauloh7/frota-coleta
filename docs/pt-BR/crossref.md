@@ -24,8 +24,8 @@ Aqui não há páginas para interpretar, mas a pergunta é a mesma: a caminhada 
 - **Uma cadeia de tarefas por dia.** O primeiro pedido manda `cursor=*`, e cada resposta dá o
   `next-cursor`. Um cursor não se divide, então cada dia é percorrido uma página por vez. Os dias é
   que rodam lado a lado.
-- **1.000 obras por página**, o máximo que a API dá. Uma página curta ou vazia encerra o dia: em
-  21/12/2026, a página depois de uma curta veio vazia e sem `next-cursor`.
+- **1.000 obras por página**, o máximo que a API dá. Uma página curta ou vazia encerra o dia, se
+  até ali a caminhada leu tantas obras quanto o `total-results`: em 21/12/2026, a página depois de uma curta veio vazia e sem `next-cursor`.
 - **Pedido como o programa que é.** Para sites, o fetcher se parece com o Chrome. A API é pedida com
   curl puro, `User-Agent: fleet/1.0 (Crossref client)` e sem as client hints de navegador
   (`test_the_api_is_asked_as_a_program_not_as_a_browser`).
@@ -36,6 +36,10 @@ A primeira página pede também a faceta `type-name:*`: quantas obras do dia sã
 - Cada (dia, tipo) é um grupo, e a contagem da faceta é o total anunciado dele. As obras daquele tipo
   que a caminhada trouxe têm de ser exatamente essas.
 - A faceta tem de somar o `total-results`.
+- A página curta que deixa obras faltando é pedida de novo, até 5 vezes. Em 22/12/2026 a API respondeu 200 com
+  total de 725 e só 714, 701 e 689 obras, em 3 de 13 pedidos do mesmo dia
+  ([cada resposta](../../examples/crossref_short_pages_2026-12-22.json)). Se nunca vier inteira, a tarefa morre e
+  o dia não sai `ok`.
 - Toda página seguinte tem de trazer o mesmo `total-results` da primeira, e só tipos que a primeira
   contou. Senão o índice mudou durante a caminhada, o que as [dicas da
   Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/tips-for-using-the-crossref-rest-api/)
@@ -86,5 +90,8 @@ API](../../tests/fake_crossref.py) que serve as 1.239 obras gravadas de 17/12/20
 - três dias lado a lado, e um dia vazio, que é `confirmed_empty`;
 - uma obra que a caminhada pulou (a primeira, uma do meio, a última), uma obra dada duas vezes, um
   total que muda no meio, uma faceta que não fecha: nenhum termina `ok`;
+- a página em que faltam 1, 20 ou 39 obras (a primeira, uma do meio, a última) é pedida de novo e o dia termina
+  `ok`; se em toda resposta falta uma, nunca termina. Isso só foi visto no dublê: as 16 execuções reais feitas
+  depois da correção receberam todas as páginas inteiras;
 - um 429 e uma resposta cortada são tentados de novo;
 - página cheia sem `next-cursor` e um 200 que não é a API são erro.

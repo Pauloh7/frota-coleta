@@ -7,6 +7,9 @@ A JSON API instead of pages: nothing to parse, but the same question, did we get
   Each (day, type) is a group, its facet count is the announced total, and the works the walk
   brought of that type must be exactly as many. The facet is a separate count kept by the API,
   not a second source: it catches a walk that skipped or repeated works, not works the index lacks.
+- A page that comes short is the last one only if the walk has then read the whole total. The API sometimes
+  answers 200 with fewer works than it has (examples/crossref_short_pages_2026-12-22.json): that page is
+  asked again.
 - Every page must carry the same `total-results` as the first, and only types the first one
   announced. Otherwise the index changed during the walk (Crossref says it can happen), and the
   run must be done again rather than trusted.
@@ -184,7 +187,12 @@ class CrossrefSource:
             result.expected_groups = [group(day, t) for t in known] or [group(day, "-")]
             result.announced = {group(day, t): n for t, n in known.items()} or {group(day, "-"): 0}
 
-        # A full page may have more after it; a short or empty one is the last.
+        # A full page may have more after it; a short or empty one is the last, if nothing is missing.
+        read = task.data.get("read", 0) + len(records)
+        if len(records) < self.rows and read != message["total-results"]:
+            raise IncompletePage(
+                f"{day}: a page of {len(records)} works ends the day at {read} of {message['total-results']}"
+            )
         cursor = message.get("next-cursor")
         if len(records) == self.rows:
             if not isinstance(cursor, str) or not cursor:
@@ -192,7 +200,7 @@ class CrossrefSource:
             query = parse_qs(urlsplit(task.url).query)
             if cursor == query.get("cursor", [""])[0]:
                 raise Inconsistent("the next cursor is the one just used")
-            data = {**task.data, "total": message["total-results"], "types": known}
+            data = {**task.data, "total": message["total-results"], "types": known, "read": read}
             result.new_tasks.append(
                 Task(
                     run=task.run,

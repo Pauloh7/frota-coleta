@@ -1,0 +1,38 @@
+{
+  "what": "Answers of GET /prefixes/10.1590/works for one day of index, all with status 200. Times in UTC, 22/12/2026, to within a few seconds.",
+  "day": "2026-12-21",
+  "total_results_in_every_answer": 725,
+  "before_the_fix": [
+    {"at": "22:14:18", "asked_by": "the fleet", "works": 714},
+    {"at": "22:14:50", "asked_by": "a plain request", "works": 725},
+    {"at": "22:15:02", "asked_by": "a plain request", "works": 725},
+    {"at": "22:15:19", "asked_by": "a plain request", "works": 725},
+    {"at": "22:15:31", "asked_by": "a plain request", "works": 725},
+    {"at": "22:16:15", "asked_by": "the fleet", "works": 725},
+    {"at": "22:16:32", "asked_by": "the fleet", "works": 701},
+    {"at": "22:16:48", "asked_by": "the fleet", "works": 725},
+    {"at": "22:17:02", "asked_by": "the fleet", "works": 725},
+    {"at": "22:17:17", "asked_by": "the fleet", "works": 689},
+    {"at": "22:17:30", "asked_by": "the fleet", "works": 725},
+    {"at": "22:17:43", "asked_by": "the fleet", "works": 725},
+    {"at": "22:17:57", "asked_by": "the fleet", "works": 725}
+  ],
+  "after_the_fix": [
+    {"day": "2026-12-21", "answers": [{"at": "22:36:37", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:36:48", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:36:59", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:37:10", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-18", "answers": [{"at": "22:37:21", "status": 200, "total": 2174, "works": 1000}, {"at": "22:37:27", "status": 200, "total": 2174, "works": 1000}, {"at": "22:37:32", "status": 200, "total": 2174, "works": 174}], "status": "ok", "announced": 2174, "listed": 2174},
+    {"day": "2026-12-21", "answers": [{"at": "22:37:41", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:37:52", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:38:23", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:38:34", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:38:45", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:38:56", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:39:08", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:39:20", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:39:30", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:39:42", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725},
+    {"day": "2026-12-21", "answers": [{"at": "22:39:53", "status": 200, "total": 725, "works": 725}], "status": "ok", "announced": 725, "listed": 725}
+  ]
+}

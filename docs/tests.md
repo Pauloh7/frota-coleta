@@ -2,7 +2,7 @@
 
 # Tests
 
-`pytest -n 5`: 366 tests, about 45 s (22/12/2026). They use an in-memory Redis, and the ones with a
+`pytest -n 5`: 378 tests, about 45 s (22/12/2026). They use an in-memory Redis, and the ones with a
 browser need `playwright install --only-shell chromium`. With
 `TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
 **erased** before each test. [CI](../.github/workflows/ci.yml) does both, and also starts the

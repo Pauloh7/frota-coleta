@@ -1,7 +1,7 @@
 """A stand-in for Crossref's /prefixes/{prefix}/works, serving the works recorded on 21/12/2026.
 
 It pages by cursor the way the API does (a short page, then nothing), and `Trouble` says what goes
-wrong: works dropped or repeated by the walk, a total that changes halfway, a facet that does not
+wrong: a page that lacks works the API has, works dropped or repeated by the walk, a total that changes halfway, a facet that does not
 add up, a 429, a cut answer.
 """
 
@@ -30,6 +30,8 @@ class Trouble:
     facet_off: int = 0  # added to the first facet value
     page_429: int | None = None  # this request (from 1) answers 429 once
     cut_page: int | None = None  # this request answers half its JSON, once
+    short: dict[int, int] = field(default_factory=dict)  # this request (from 1) lacks this many works
+    always_short: bool = False  # every request lacks one
     no_cursor: bool = False  # full pages without next-cursor
     as_html: bool = False  # a 200 page that is not the API
 
@@ -60,6 +62,8 @@ def create_api(days: dict[str, list[dict]] | None = None, trouble: Trouble | Non
         given = [w for i, w in enumerate(works) if i not in trouble.skip]
         page = given[offset : offset + rows]
         page += [works[i] for i in sorted(trouble.repeat) if offset <= i + rows < offset + rows][: rows - len(page)]
+        lacking = trouble.short.get(n, int(trouble.always_short))
+        page = page[: len(page) - lacking]
         total = len(works)
         if offset and trouble.total_after_first is not None:
             total = trouble.total_after_first
