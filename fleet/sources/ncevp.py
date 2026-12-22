@@ -17,13 +17,22 @@ Completeness, along two paths through the portal:
 The two come from the same database: this proves that nothing was lost on the way, not that the
 portal knows about every solicitation in the state.
 
-Tasks: `listing` (one browser session, all the pages and the export) → `detail` (per id).
+Tasks: `listing` (one browser session, all the pages and the export) → `detail` (per id: the page,
+and its attachments over the same session).
+
+Attachments and addenda: the page draws them with a script that asks `/_services/entity-notes/...`
+(a POST with the portal's anti-forgery token, from `/_layout/tokenhtml`, and its cookie). Plain
+HTTP does the same: one token per session, then one request per page of 15. The answer says how
+many there are (`ItemCount`) and in how many pages (`PageCount`; `MoreRecords` comes `false` even on
+page 1 of 2). The attachments read must be that many, each tied by `objectid` to the solicitation
+asked for (seen on 21/12/2026).
 
 If a solicitation opens or closes while the pages are being walked, rows move from one page to
 another. The totals or the repeated ids give it away, and the walk starts over.
 
-Not collected: attachments, addenda and additional commodity codes, which the detail page loads
-by script, and the name of the state employee who owns the solicitation, on purpose.
+Not collected: the additional commodity codes, which the detail page also loads by script, the
+files of the attachments (their name, size and link are), and, on purpose, the names of the state
+employees who own the solicitation or posted its attachments.
 
 An id that does not exist is answered with status 200 and "... Does Not Exist" in the page
 (seen on 21/12/2026). It has none of the fields, so it is an error here, like any other page
@@ -33,10 +42,12 @@ without them.
 from __future__ import annotations
 
 import io
+import json
 import re
 import zipfile
 from collections import defaultdict
 from datetime import datetime
+from html import unescape
 from typing import TYPE_CHECKING, Any, ClassVar
 from urllib.parse import urljoin
 
@@ -47,7 +58,10 @@ from ..tasks import Task
 from .base import IncompletePage, Inconsistent, ReadResult, UnknownStructure
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from ..browser import PacedPage
+    from ..fetcher import StickySession
 
 GROUP = "open"
 EXPORT = "export"
@@ -207,11 +221,11 @@ def read_export(content: bytes) -> list[dict[str, str]]:
         raise UnknownStructure(f"export: header out of format ({table[:1]!r})")
     rows = []
     for n, cells in enumerate(table[1:], start=2):
-        row = dict(zip(EXPORT_HEADER, (cells.get(c, "") for c in letters), strict=True))
+        values = dict(zip(EXPORT_HEADER, (cells.get(c, "") for c in letters), strict=True))
         kept = {
-            "number": row["Solicitation Number"],
-            "title": row["Project Title"],
-            "department": row["Department"],
+            "number": values["Solicitation Number"],
+            "title": values["Project Title"],
+            "department": values["Department"],
         }
         if not all(kept.values()):
             raise UnknownStructure(f"export: row {n} without number, title or department")
@@ -235,11 +249,13 @@ def export_ids(rows: list[dict[str, str]], cards: list[dict[str, str]]) -> list[
     return ids
 
 
-def _date(text: str, what: str) -> str:
+def _date(text: str | None, what: str) -> str:
     """ "2027-01-19T16:00:00.0000000" → "2027-01-19T16:00:00". A final Z (UTC) stays."""
-    m = re.match(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?(Z?)$", text)
+    m = re.match(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?(Z?)$", text or "")
     try:
-        datetime.fromisoformat(m.group(1) if m else "")
+        if m is None:
+            raise ValueError
+        datetime.fromisoformat(m.group(1))
     except ValueError as e:
         raise UnknownStructure(f"{what} out of format ({text!r})") from e
     return m.group(1) + m.group(2)
@@ -284,18 +300,141 @@ def read_detail(html: str, card: dict[str, str]) -> dict[str, Any]:
     }
 
 
+NOTES_PAGES = 20  # 15 attachments a page; a solicitation with more than 300 is an error here
+
+
+def notes_control(html: str, solicitation: str) -> tuple[str, dict[str, Any]]:
+    """Where the page asks for its attachments, and the body it sends (the page's own settings)."""
+    controls = Selector(text=html).css("#notescontrol .entity-notes")
+    if len(controls) != 1:
+        raise UnknownStructure(f"solicitation {solicitation}: {len(controls)} attachment lists, expected 1")
+    c = controls[0].attrib
+    try:
+        target, orders, size = (
+            json.loads(unescape(c["data-target"])),
+            json.loads(unescape(c["data-orders"])),
+            int(c["data-pagesize"]),
+        )
+        url = c["data-url-get"]
+    except (KeyError, ValueError) as e:
+        raise UnknownStructure(f"solicitation {solicitation}: attachment list without {e}") from e
+    if target.get("Id") != solicitation or target.get("LogicalName") != "evp_solicitation":
+        raise Inconsistent(f"solicitation {solicitation}: the attachment list is of {target.get('Id')}")
+    if not url.startswith("/_services/entity-notes/"):
+        raise UnknownStructure(f"solicitation {solicitation}: attachments at {url!r}")
+    return url, {"regarding": target, "orders": orders, "page": 1, "pageSize": size}
+
+
+def read_token(html: str) -> str:
+    token = Selector(text=html).css('input[name="__RequestVerificationToken"]::attr(value)').get("")
+    if not token:
+        raise UnknownStructure("/_layout/tokenhtml without __RequestVerificationToken")
+    return token
+
+
+def read_notes(pages: list[str], solicitation: str) -> list[dict[str, Any]]:
+    """The attachments and notes, all of them or an error: the count the portal gives must match."""
+    where = f"solicitation {solicitation}"
+    notes: list[dict[str, Any]] = []
+    counts = set()
+    for n, text in enumerate(pages, 1):
+        try:
+            page = json.loads(text)
+            records, count, of, number = page["Records"], page["ItemCount"], page["PageCount"], page["PageNumber"]
+        except (ValueError, KeyError, TypeError) as e:
+            raise UnknownStructure(f"{where}: attachments page {n} is not the list ({e})") from e
+        if not isinstance(records, list) or not isinstance(count, int) or not isinstance(of, int) or number != n:
+            raise UnknownStructure(
+                f"{where}: attachments page {n}: {type(records).__name__}, {count!r}, page {number!r}"
+            )
+        counts.add((count, of))
+        notes += [read_note(r, where) for r in records]
+    if not pages:
+        raise UnknownStructure(f"{where}: the attachments were not asked for")
+    if len(counts) != 1:
+        raise Inconsistent(f"{where}: the attachment count changed between pages: {sorted(counts)}")
+    count, of = counts.pop()
+    if len(pages) != max(of, 1):
+        raise IncompletePage(f"{where}: {len(pages)} attachment pages read, the portal has {of}")
+    if len(notes) != count:
+        raise IncompletePage(f"{where}: {len(notes)} attachments read, the portal counts {count}")
+    if len({n["id"] for n in notes}) != len(notes):
+        raise Inconsistent(f"{where}: an attachment came twice")
+    for note in notes:
+        if note.pop("of") != solicitation:
+            raise Inconsistent(f"{where}: attachment {note['id']} is of another solicitation")
+    return notes
+
+
+def read_note(r: Any, where: str) -> dict[str, Any]:
+    try:
+        (of,) = [a["Value"]["Id"] for a in r["Attributes"] if a.get("Name") == "objectid"]
+        note = {"id": r["Id"], "of": of, "subject": r["Subject"] or "", "posted_at": r["CreatedOnDisplay"]}
+        has_file = r["HasAttachment"]
+    except (KeyError, TypeError, ValueError) as e:
+        raise UnknownStructure(f"{where}: an attachment without {e}") from e
+    if not isinstance(has_file, bool) or not RE_ID.match(str(note["id"])) or not note["posted_at"]:
+        raise UnknownStructure(f"{where}: attachment {note['id']!r} has no id, date or HasAttachment")
+    if has_file:
+        name, url, size = r.get("AttachmentFileName"), r.get("AttachmentUrl"), r.get("AttachmentSizeDisplay")
+        if not name or not size or not str(url).startswith("/_entity/annotation/"):
+            raise UnknownStructure(f"{where}: attachment {note['id']} without name, size or link")
+        note.update(file=name, size=size, content_type=r.get("AttachmentContentType") or "", url=url)
+    else:
+        text = (r.get("UnformattedText") or "").strip()
+        if not text and not note["subject"]:
+            raise UnknownStructure(f"{where}: note {note['id']} has neither file nor text")
+        note["text"] = text
+    return note
+
+
 class NcevpSource:
     name = "ncevp"
     base = "https://evp.nc.gov"
     # The portal has no robots.txt and its terms set no pace (21/12/2026). This one is ours.
     min_interval_ms = 3_000
     browser_kinds = frozenset({"listing"})
+    session_kinds = frozenset({"detail"})
     browser_options: ClassVar[dict[str, Any]] = {"locale": "en-US", "timezone_id": "America/New_York"}
 
     def seed(self, run: str, **params: str) -> list[Task]:
         if params != {"status": "open"}:
             raise ValueError(f"only the open solicitations can be collected, not {params}")
         return [Task(run=run, source=self.name, kind="listing", url=f"{self.base}/solicitations/?status=0")]
+
+    async def exchange(self, task: Task, http: StickySession, turn: Callable[[], Awaitable[None]]) -> Response:
+        """The detail page, then its attachments, page by page, with the session's token."""
+        await turn()
+        detail = await http.get(task.url)
+        if detail.status != 200:
+            return detail
+        url, body = notes_control(detail.text, task.data["card"]["id"])
+        pages: list[str] = []
+        while len(pages) < NOTES_PAGES:
+            if "token" not in http.memo:
+                await turn()
+                answer = await http.get(f"{self.base}/_layout/tokenhtml")
+                if answer.status != 200:
+                    return answer
+                http.memo["token"] = read_token(answer.text)
+            await turn()
+            answer = await http.post_json(
+                self.base + url,
+                {**body, "page": len(pages) + 1},
+                {"__RequestVerificationToken": http.memo["token"], "X-Requested-With": "XMLHttpRequest"},
+            )
+            if answer.status != 200:
+                http.memo.pop("token", None)  # an old token gets a 500: the next try asks for a new one
+                return answer
+            pages.append(answer.text)
+            try:
+                # Not MoreRecords: the portal sends false on page 1 of 2 (21/12/2026).
+                more = len(pages) < int(json.loads(answer.text)["PageCount"])
+            except (ValueError, KeyError, TypeError):
+                more = False  # `read` says what is wrong with it
+            if not more:
+                break
+        return Response(url=task.url, status=200, text=detail.text, pages=pages)
 
     async def browse(self, task: Task, page: PacedPage) -> Response:
         await page.open(task.url)
@@ -323,5 +462,7 @@ class NcevpSource:
                 ],
             )
         if task.kind == "detail":
-            return ReadResult(items=[read_detail(response.text, task.data["card"])])
+            item = read_detail(response.text, task.data["card"])
+            item["attachments"] = read_notes(response.pages, task.data["card"]["id"])
+            return ReadResult(items=[item])
         raise UnknownStructure(f"unknown task kind: {task.kind}")

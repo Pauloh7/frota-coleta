@@ -50,6 +50,8 @@ class Config:
     # Chromium a worker may have open at a time.
     browser_timeout_s: float = 30.0
     browser_sessions: int = 1
+    # The lanes of the queue this worker serves (queue.py): http, browser or both.
+    lanes: tuple[str, ...] = ("http", "browser")
     # scheme://user:password@host:port, separated by commas or spaces. Empty = straight out.
     # Not in the repr, because of the passwords.
     proxies: tuple[str, ...] = field(default=(), repr=False)
@@ -79,6 +81,7 @@ class Config:
             timeout_s=_float("FLEET_TIMEOUT_S", cls.timeout_s),
             browser_timeout_s=_float("FLEET_BROWSER_TIMEOUT_S", cls.browser_timeout_s),
             browser_sessions=_int("FLEET_BROWSER_SESSIONS", cls.browser_sessions),
+            lanes=tuple(os.environ.get("FLEET_LANES", ",".join(cls.lanes)).replace(",", " ").split()),
             proxies=tuple(os.environ.get("FLEET_PROXIES", "").replace(",", " ").split()),
             proxy_cooldown_s=_float("FLEET_PROXY_COOLDOWN_S", cls.proxy_cooldown_s),
             max_proxy_cooldown_s=_float("FLEET_MAX_PROXY_COOLDOWN_S", cls.max_proxy_cooldown_s),

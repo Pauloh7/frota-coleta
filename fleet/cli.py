@@ -3,6 +3,7 @@
 python -m fleet seed notices http://localhost:8001/notices      creates a run
 python -m fleet seed sigpub --association amupe --day 2026-12-17
 python -m fleet seed ncevp                                      open solicitations, North Carolina
+python -m fleet seed crossref --from 2026-12-15 --until 2026-12-19  SciELO Brazil works, by day of indexing
 python -m fleet worker [--until-empty]                          runs a worker
 python -m fleet verify <run> [--out items.jsonl]
 python -m fleet requeue-dead <run> [--only UnknownStructure]    tries the dead tasks again
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import io
 import json
 import logging
 import signal
@@ -35,12 +37,13 @@ import time
 from contextlib import suppress
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 from prometheus_client import start_http_server
 from redis.asyncio import Redis
 from sqlalchemy import Engine, create_engine
 
-from . import archive, daily, state, storage
+from . import archive, daily, state, storage, tracing
 from .browser import Browser
 from .config import Config
 from .fetcher import HttpFetcher
@@ -116,20 +119,46 @@ async def _store(config: Config, runs: list[str]) -> int:
     return 1 if any(s.status not in GOOD_STATUSES for s in stored) or (runs and unfinished) else 0
 
 
+def _changes(config: Config, source: str) -> str:
+    """The changes between the last two `ok` runs, in Markdown."""
+    c = storage.changes(_engine(config), source)
+    if c.before is None:
+        return f"Changes: a second `ok` run of {source} is needed to compare (last: {c.after or 'none'}).\n"
+
+    def line(item: dict, extra: str = "") -> str:
+        what = " · ".join(str(item[k]) for k in ("number", "title", "department", "opens_at") if item.get(k))
+        return f"- {what or item['id']}{extra}"
+
+    out = [f"Changes from run `{c.before}` to `{c.after}`, both `ok`.", ""]
+    for title, rows in (
+        (f"Opened ({len(c.opened)})", [line(i) for i in c.opened]),
+        (f"No longer open ({len(c.gone)})", [line(i) for i in c.gone]),
+        (f"Changed ({len(c.changed)})", [line(i, f": {', '.join(fields)}") for i, fields in c.changed]),
+    ):
+        out += [f"### {title}", "", *(rows or ["- none"]), ""]
+    return "\n".join(out)
+
+
 async def _worker(config: Config, until_empty: bool) -> None:
     if config.metrics_port:
         start_http_server(config.metrics_port)
+    if tracing.setup():
+        log.info("sending traces over OTLP")
     stop = asyncio.Event()
     with suppress(NotImplementedError):  # Windows has no signal handlers in the event loop
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
     r = _redis(config)
     proxies = _proxies(config, r)
     fetcher = HttpFetcher(config.timeout_s, proxies=proxies)
-    browser = Browser(config.browser_timeout_s, config.browser_sessions, proxies)
+    # Only where the browser lane is served: the light image has no Playwright at all.
+    browser = Browser(config.browser_timeout_s, config.browser_sessions, proxies) if "browser" in config.lanes else None
+    log.info("serving the lanes %s", ", ".join(config.lanes))
     try:
         await run(r, fetcher, config, until_empty=until_empty, stop=stop, browser=browser)
     finally:
-        await browser.close()
+        tracing.shutdown()
+        if browser:
+            await browser.close()
         await fetcher.close()
         await r.aclose()
 
@@ -197,7 +226,7 @@ async def _requeue_dead(config: Config, run_id: str, only: str | None) -> int:
     return 0
 
 
-def _start_target(faults_json: str, count: int) -> tuple[str, object]:
+def _start_target(faults_json: str, count: int) -> tuple[str, Any]:
     import uvicorn
 
     from target_site.app import Faults, create_app
@@ -234,7 +263,8 @@ async def _demo(config: Config, workers: int, faults: str, count: int) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8")
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     ap = argparse.ArgumentParser(prog="fleet")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -245,6 +275,10 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--association", required=True, help="e.g. amupe")
     sp.add_argument("--day", required=True, help="YYYY-MM-DD")
     seed_sources.add_parser("ncevp", help="the open solicitations of North Carolina (evp.nc.gov)")
+    cr = seed_sources.add_parser("crossref", help="works a DOI prefix had indexed each day (api.crossref.org)")
+    cr.add_argument("--prefix", default="10.1590", help="DOI prefix (default 10.1590, SciELO Brazil)")
+    cr.add_argument("--from", dest="start", required=True, help="YYYY-MM-DD, first day of indexing")
+    cr.add_argument("--until", required=True, help="YYYY-MM-DD, last day (included)")
     w = sub.add_parser("worker", help="run a worker")
     w.add_argument("--until-empty", action="store_true", help="exit when the queue is empty")
     v = sub.add_parser("verify", help="print the run's verdict; exit code 0 only for ok/confirmed_empty")
@@ -276,6 +310,8 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--max-tries", type=int, default=3, help="give up on a day after this many bad runs")
             p.add_argument("--max-minutes", type=float, default=0, help="stop cleanly after this long (default: never)")
             p.add_argument("--verdicts-only", action="store_true", help="store the verdicts and not the items")
+    ch = sub.add_parser("changes", help="what opened, left or changed between the last two ok runs, in Markdown")
+    ch.add_argument("source", choices=sorted(SOURCES))
     d = sub.add_parser("demo", help="run everything in one process against the target site")
     d.add_argument("--workers", type=int, default=4)
     d.add_argument("--faults", default="{}", help='JSON with the target site faults, e.g. {"p_5xx": 0.1}')
@@ -288,8 +324,12 @@ def main(argv: list[str] | None = None) -> int:
             "notices": lambda: {"url": args.url},
             "sigpub": lambda: {"association": args.association, "day": args.day},
             "ncevp": lambda: {"status": "open"},
+            "crossref": lambda: {"prefix": args.prefix, "from": args.start, "until": args.until},
         }[args.source]()
         asyncio.run(_seed(config, args.source, params))
+        return 0
+    if args.command == "changes":
+        print(_changes(config, args.source), end="")
         return 0
     if args.command == "worker":
         asyncio.run(_worker(config, args.until_empty))

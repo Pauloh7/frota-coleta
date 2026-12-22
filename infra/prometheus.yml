@@ -1,10 +1,13 @@
 global:
   scrape_interval: 5s
+  evaluation_interval: 15s
+
+rule_files: [alerts.yml]
 
 scrape_configs:
   - job_name: fleet
-    # Each replica of the `worker` service is an A record of the name `worker` on the compose network.
+    # Each replica of a worker service is an A record of its name on the compose network.
     dns_sd_configs:
-      - names: ["worker"]
+      - names: ["worker", "worker-browser"]
         type: A
         port: 9100

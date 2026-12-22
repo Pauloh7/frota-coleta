@@ -1,0 +1,85 @@
+{
+  "what": "fleet seed ncevp, then fleet worker --until-empty with 3 slots, one request every 3 s, on Windows 11, 21/12/2026",
+  "first_run": {
+    "when": "19:19:23-19:42:46 BRT",
+    "code": "attachment pages followed MoreRecords",
+    "verdict": {
+      "run": "20261221T221925Z-ec4a",
+      "status": "incomplete",
+      "reason": "2 listed without detail, 0 details not in the listing; 2 dead tasks",
+      "source": "ncevp",
+      "params": {
+        "status": "open"
+      },
+      "created_at": "2026-12-21T22:19:25+00:00",
+      "groups": 1,
+      "announced_total": 210,
+      "listed": 210,
+      "detailed": 208,
+      "groups_without_total": [],
+      "mismatched_groups": {},
+      "missing_detail": [
+        "41d857fe-55ef-f111-84e9-001dd80bcb64",
+        "c6e05b31-8bd1-f111-a05c-001dd80db495"
+      ],
+      "details_not_listed": [],
+      "checks": {
+        "expected": 1,
+        "read": 1,
+        "ids": 210
+      },
+      "in_check_not_in_listing": [],
+      "in_listing_not_in_check": [],
+      "open_tasks": 0,
+      "dead_tasks": 2,
+      "dead_by_reason": {
+        "IncompletePage (after 5 attempts)": 2
+      }
+    }
+  },
+  "the_portal": {
+    "seen": "POST /_services/entity-notes for c6e05b31 (18 attachments): page 1 MoreRecords false, PageCount 2, 15 records; page 2 MoreRecords false, PageCount 2, 3 records",
+    "recorded": "tests/data/ncevp/notes_c6e05b31.json"
+  },
+  "second_run": {
+    "when": "19:46:00-20:08:42 BRT",
+    "code": "attachment pages follow PageCount",
+    "verdict": {
+      "run": "20261221T224602Z-6ce1",
+      "status": "ok",
+      "reason": "announced = listed = detailed = 210 in 1 groups, equal to the 210 ids of 1 independent checks",
+      "source": "ncevp",
+      "params": {
+        "status": "open"
+      },
+      "created_at": "2026-12-21T22:46:02+00:00",
+      "groups": 1,
+      "announced_total": 210,
+      "listed": 210,
+      "detailed": 210,
+      "groups_without_total": [],
+      "mismatched_groups": {},
+      "missing_detail": [],
+      "details_not_listed": [],
+      "checks": {
+        "expected": 1,
+        "read": 1,
+        "ids": 210
+      },
+      "in_check_not_in_listing": [],
+      "in_listing_not_in_check": [],
+      "open_tasks": 0,
+      "dead_tasks": 0,
+      "dead_by_reason": {}
+    },
+    "items": {
+      "solicitations": 210,
+      "distinct_ids": 210,
+      "all_open": true,
+      "attachments": 380,
+      "most_in_one": 20,
+      "c6e05b31": 18,
+      "41d857fe": 20
+    }
+  }
+}

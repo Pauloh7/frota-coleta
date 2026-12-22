@@ -1,0 +1,70 @@
+{
+  "what": "fleet seed crossref --from 2026-12-17 --until 2026-12-19 (prefix 10.1590), then fleet worker --until-empty with 3 slots, on 21/12/2026 19:09-19:11 BRT (91 s, one 429 that the pace absorbed)",
+  "verdict": {
+    "run": "20261221T220931Z-5571",
+    "status": "ok",
+    "reason": "announced = listed = detailed = 5060 in 7 groups",
+    "source": "crossref",
+    "params": {
+      "prefix": "10.1590",
+      "from": "2026-12-17",
+      "until": "2026-12-19"
+    },
+    "created_at": "2026-12-21T22:09:31+00:00",
+    "groups": 7,
+    "announced_total": 5060,
+    "listed": 5060,
+    "detailed": 5060,
+    "groups_without_total": [],
+    "mismatched_groups": {},
+    "missing_detail": [],
+    "details_not_listed": [],
+    "checks": {
+      "expected": 0,
+      "read": 0,
+      "ids": 0
+    },
+    "in_check_not_in_listing": [],
+    "in_listing_not_in_check": [],
+    "open_tasks": 0,
+    "dead_tasks": 0,
+    "dead_by_reason": {}
+  },
+  "outside_check": {
+    "how": "GET /prefixes/10.1590/works?filter=from-index-date:D,until-index-date:D&rows=0&facet=type-name:* right after the run, compared with the items written by fleet verify --out",
+    "api": {
+      "2026-12-17": {
+        "total": 1239,
+        "Journal Article": 1236,
+        "Posted Content": 3
+      },
+      "2026-12-18": {
+        "total": 2212,
+        "Journal Article": 2175,
+        "Posted Content": 27,
+        "Component": 10
+      },
+      "2026-12-19": {
+        "total": 1609,
+        "Journal Article": 1604,
+        "Posted Content": 5
+      }
+    },
+    "collected": {
+      "distinct_dois": 5060,
+      "2026-12-17": {
+        "journal-article": 1236,
+        "posted-content": 3
+      },
+      "2026-12-18": {
+        "journal-article": 2175,
+        "posted-content": 27,
+        "component": 10
+      },
+      "2026-12-19": {
+        "journal-article": 1604,
+        "posted-content": 5
+      }
+    }
+  }
+}

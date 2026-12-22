@@ -40,12 +40,35 @@ services:
       FLEET_CONCURRENCY: "8"
       FLEET_DOMAIN_INTERVAL_MS: "${FLEET_DOMAIN_INTERVAL_MS:-10}"
       FLEET_PROXIES: "${FLEET_PROXIES:-}"  # scheme://user:password@host:port, separated by commas
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318  # traces; unset it to send none
     deploy:
       replicas: ${WORKERS:-3}
 
+  # The browser lane: Chromium, for the pages a source can only read in a browser.
+  worker-browser:
+    build: { context: ., target: browser }
+    depends_on: [redis]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      FLEET_REDIS_URL: redis://redis:6379/0
+      FLEET_METRICS_PORT: "9100"
+      FLEET_PROXIES: "${FLEET_PROXIES:-}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    shm_size: 256mb
+    deploy:
+      replicas: ${BROWSER_WORKERS:-1}
+
+  # Traces of each task (fleet/tracing.py), at http://localhost:16686
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["16686:16686"]
+
   prometheus:
     image: prom/prometheus:v3.17.0
-    volumes: ["./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/alerts.yml:/etc/prometheus/alerts.yml:ro
     ports: ["9090:9090"]
 
   grafana:

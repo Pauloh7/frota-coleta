@@ -64,7 +64,8 @@ async def _open_runs(redis: Redis, queue: Queue, source: str, params: dict[str, 
 def _next_day(
     engine: Engine, source: str, params: dict[str, str], since: date, until: date, max_tries: int, skip: set[str]
 ) -> str | None:
-    done, failures = set(), Counter()
+    done: set[str] = set()
+    failures: Counter[str] = Counter()
     for r in storage.history(engine, source, **params):
         if r.good:
             done.add(r.day)
@@ -124,9 +125,10 @@ async def collect(
                 log.info("%s: taking up run %s", day, run)
             else:
                 tried = {r.day for r in results}
-                day = await asyncio.to_thread(_next_day, engine, source, params, since, until, max_tries, tried)
-                if day is None:
+                next_day = await asyncio.to_thread(_next_day, engine, source, params, since, until, max_tries, tried)
+                if next_day is None:
                     break
+                day = next_day
                 run = await state.create_run(redis, queue, SOURCES[source], **params, day=day)
                 log.info("%s: run %s", day, run)
             start = time.monotonic()

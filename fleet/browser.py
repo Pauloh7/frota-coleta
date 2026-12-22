@@ -29,7 +29,7 @@ from urllib.parse import urlsplit
 
 from . import metrics
 from .fetcher import Response, report_proxy
-from .proxies import Proxy, ProxyPool
+from .proxies import Proxy, ProxyPool, blame_chromium
 from .sources.base import IncompletePage
 from .tasks import Task
 
@@ -183,7 +183,10 @@ class Browser:
         except Refused as e:
             return Response(url=task.url, status=e.status, headers=e.headers)
         except PlaywrightError as e:  # the network, or Chromium itself went away
-            return Response(url=task.url, status=None, network_error=f"{type(e).__name__}: {_first_line(e)}")
+            blame = blame_chromium(str(e)) if proxy else None
+            return Response(
+                url=task.url, status=None, network_error=f"{type(e).__name__}: {_first_line(e)}", blame=blame
+            )
 
     async def close(self) -> None:
         if self._chromium is not None:

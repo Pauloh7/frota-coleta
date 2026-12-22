@@ -31,19 +31,21 @@ import socket
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from typing import cast
 
+from opentelemetry.trace import Status, StatusCode, get_current_span
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from . import metrics, state
+from . import metrics, state, tracing
 from .browser import Browser
 from .config import Config
-from .fetcher import Fetcher, Response
+from .fetcher import Fetcher, HttpFetcher, Response
 from .pacing import current_interval, domain, record_429, record_ok, wait_turn
 from .proxies import NoProxy
 from .queue import Claim, Queue
 from .sources import SOURCES
-from .sources.base import ReadError, Source
+from .sources.base import BrowserSource, ReadError, SessionSource, Source
 from .tasks import Task
 
 log = logging.getLogger("fleet.worker")
@@ -105,18 +107,35 @@ class Worker:
 
         async def turn() -> None:
             nonlocal turns
-            metrics.PACING_WAIT.labels(dom).observe(await wait_turn(self.r, dom, min_ms))
+            with tracing.tracer().start_as_current_span(
+                "wait for the turn", attributes={"server.address": dom}
+            ) as span:
+                waited = await wait_turn(self.r, dom, min_ms)
+                span.set_attribute("fleet.waited_s", round(waited, 3))
+            metrics.PACING_WAIT.labels(dom).observe(waited)
             turns += 1
 
         try:
             if t.kind in source.browser_kinds:
                 if self.browser is None:
                     raise Failure("NoBrowser", f"{t.source}/{t.kind} needs one", transient=False)
-                response = await self.browser.browse(source, t, turn)
+                with tracing.tracer().start_as_current_span("browser session") as span:
+                    response = await self.browser.browse(cast("BrowserSource", source), t, turn)
+                    span.set_attribute("fleet.turns", turns)
+            elif t.kind in getattr(source, "session_kinds", frozenset()):
+                # A few requests that share cookies (a page, its form's token, the request it guards).
+                with tracing.tracer().start_as_current_span("http session") as span:
+                    http = await cast("HttpFetcher", self.fetcher).sticky()
+                    response = await cast("SessionSource", source).exchange(t, http, turn)
+                    span.set_attribute("fleet.turns", turns)
             else:
                 await turn()
                 start = time.perf_counter()
-                response = await self.fetcher.fetch(t.url)
+                with tracing.tracer().start_as_current_span("GET", attributes={"url.full": t.url}) as span:
+                    headers = source.headers() if hasattr(source, "headers") else None
+                    response = await (self.fetcher.fetch(t.url, headers) if headers else self.fetcher.fetch(t.url))
+                    if response.status is not None:
+                        span.set_attribute("http.response.status_code", response.status)
                 metrics.LATENCY.labels(dom).observe(time.perf_counter() - start)
         except NoProxy as e:
             raise Failure("NoProxy", str(e), transient=True, min_wait_s=e.retry_in_s, deferral=True) from e
@@ -156,15 +175,19 @@ class Worker:
         try:
             response = await self._fetch(t, source)
             # Reading can be heavy (a PDF of hundreds of pages): in a thread, so the loop keeps going.
-            result = await asyncio.to_thread(source.read, t, response)
+            with tracing.tracer().start_as_current_span("read"):
+                result = await asyncio.to_thread(source.read, t, response)
         except ReadError as e:
             metrics.READ_ERRORS.labels(t.kind, type(e).__name__).inc()
             raise Failure(type(e).__name__, e.reason, transient=e.transient) from e
         # Store what was read before publishing the next tasks: if the worker dies halfway, the
         # task comes back and repeats both (storing by id and publishing with dedupe duplicate nothing).
-        await state.record(self.r, t.run, result)
-        for new in result.new_tasks:
-            await self.queue.publish(new)
+        with tracing.tracer().start_as_current_span("record") as span:
+            span.set_attributes(tracing.attributes(items=len(result.items), new_tasks=len(result.new_tasks)))
+            await state.record(self.r, t.run, result)
+            parent = tracing.traceparent()
+            for new in result.new_tasks:
+                await self.queue.publish(new.model_copy(update={"parent": parent}))
 
     @asynccontextmanager
     async def _renewing(self, claim: Claim) -> AsyncIterator[None]:
@@ -188,10 +211,27 @@ class Worker:
                 await beating
 
     async def process(self, claim: Claim) -> str:
-        async with self._renewing(claim):
-            outcome = await self._process(claim)
-        metrics.TASKS.labels(claim.task.kind, outcome).inc()
+        t = claim.task
+        span_attributes = tracing.attributes(
+            run=t.run, source=t.source, kind=t.kind, lane=claim.lane, attempt=t.attempts + 1, delivery=claim.deliveries
+        )
+        with tracing.tracer().start_as_current_span(
+            f"{t.source} {t.kind}", links=tracing.links(t.parent), attributes={**span_attributes, "url.full": t.url}
+        ) as span:
+            async with self._renewing(claim):
+                outcome = await self._process(claim)
+            span.set_attribute("fleet.outcome", outcome)
+        metrics.TASKS.labels(t.kind, outcome).inc()
         return outcome
+
+    @staticmethod
+    def _trace_failure(f: Failure, outcome: str) -> None:
+        span = get_current_span()
+        span.set_attributes({"fleet.failure": f.cls, "fleet.failure_detail": f.detail[:500]})
+        if outcome == "dead":
+            span.set_status(Status(StatusCode.ERROR, str(f)[:500]))
+        else:
+            span.add_event(outcome, {"fleet.failure": f.cls})
 
     async def _kill(self, claim: Claim, reason: str) -> str:
         await self.queue.kill(claim, reason)
@@ -219,13 +259,20 @@ class Worker:
             return "lost"
         if f:
             if f.deferral and t.deferrals + 1 < self.config.max_deferrals:
+                outcome = "deferred"
+            elif f.transient and not f.deferral and t.attempts + 1 < self.config.max_attempts:
+                outcome = "retried"
+            else:
+                outcome = "dead"
+            self._trace_failure(f, outcome)
+            if outcome == "deferred":
                 # Comes back after the domain's pause, spread out so they do not all return at once.
                 wait = f.min_wait_s * (1 + random.random())
                 await self.queue.reschedule(claim, str(f), wait, deferral=True)
-                return "deferred"
-            if f.transient and not f.deferral and t.attempts + 1 < self.config.max_attempts:
+                return outcome
+            if outcome == "retried":
                 await self.queue.reschedule(claim, str(f), max(f.min_wait_s, self._backoff(t.attempts)))
-                return "retried"
+                return outcome
             if not f.transient:
                 reason = str(f)
             elif f.deferral:
@@ -248,9 +295,9 @@ class Worker:
             await self.queue.release_scheduled()
             claim = await self.queue.claim(consumer, block_ms=200)
             if claim is None:
-                pending = await self.queue.pending()
-                metrics.PENDING.set(pending)
-                if until_empty and pending == 0:
+                metrics.PENDING.set(await self.queue.pending())
+                # Its own lanes: a worker without a browser does not wait for the browser's tasks.
+                if until_empty and await self.queue.pending(self.queue.lanes) == 0:
                     return
                 continue
             if stop.is_set():  # it arrived while this loop was already leaving
@@ -280,7 +327,7 @@ async def run(
     name: str | None = None,
     browser: Browser | None = None,
 ) -> None:
-    queue = Queue(redis, config.claim_timeout_ms)
+    queue = Queue(redis, config.claim_timeout_ms, config.lanes)
     await queue.setup()
     worker = Worker(redis, queue, fetcher, config, browser)
     stop = stop or asyncio.Event()

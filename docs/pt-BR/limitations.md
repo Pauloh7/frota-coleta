@@ -19,13 +19,19 @@
 - SIGPub: os rótulos de edição aceitos são os vistos em 20/12/2026 (`4246` e
   `4246a extraordinária`). Outro formato mata a listagem com `UnknownStructure`, de
   propósito.
-- Uma imagem Docker só para todos os workers, com o Chromium dentro: 1,12 GB, contra 286 MB antes
-  (21/12/2026). Qualquer worker pode pegar uma tarefa de navegador, então não há imagem leve nem fila
-  própria para o navegador.
-- Carolina do Norte: anexos, adendos e códigos extras de categoria carregam por script na página de cada
-  licitação e não são coletados. O banco guarda a execução, mas `daily` e `seed-missing` só aceitam
-  fontes coletadas por dia.
+- Carolina do Norte: os códigos extras de categoria carregam por script na página de cada licitação e
+  não são coletados, nem os arquivos dos anexos (o nome, o tamanho e o link são). `daily` e
+  `seed-missing` só aceitam fontes coletadas por dia; o workflow diário a semeia por conta própria.
+- Carolina do Norte: workers que começam juntos podem pedir cada um um token antes de o primeiro ser
+  guardado, então pode haver até um por vaga (`FLEET_CONCURRENCY`).
+- Crossref: a faceta é uma contagem da mesma API, não uma segunda fonte, e a documentação antiga dela
+  diz que as contagens são processadas em lote a cada 24 horas. Nos três dias medidos ela bateu com a
+  caminhada exatamente; um dia em que não bater fica `incomplete`, nunca `ok`.
+- Crossref: o cursor é percorrido página a página, e nas páginas lidas a Crossref não diz quanto
+  tempo ele vale. Um dia retido tempo demais por novas tentativas pode precisar rodar de novo.
 - O percurso da listagem recomeça se uma licitação abre ou fecha no meio. Depois de
   `FLEET_MAX_ATTEMPTS` (5 por padrão) vira tarefa morta, para rodar de novo com `requeue-dead`.
-- Proxies: daqui, um proxy fora do ar e um site fora do ar parecem a mesma coisa, então um site fora do
-  ar também os põe de lado. O Chromium não aceita proxy SOCKS5 com senha.
+- Proxies: tempo esgotado não conta para o proxy nem para o site, então um proxy que trava sem responder
+  não é posto de lado; a tarefa tenta de novo. O Chromium não aceita proxy SOCKS5 com senha.
+- Alertas: não há Alertmanager, então ninguém é avisado; eles aparecem no Prometheus. Os manifestos do
+  Kubernetes não têm Prometheus nenhum.

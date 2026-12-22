@@ -11,10 +11,21 @@ python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"
 .venv/Scripts/python -m pytest
 ```
 
-Only the tests with a browser and the [North Carolina source](ncevp.md) need Chromium. The Docker image
-brings it.
+Only the tests with a browser and the [North Carolina source](ncevp.md) need Chromium. Playwright is
+the optional extra `[browser]` (`pip install ".[browser]"`); `[dev]` brings it.
 
-**A real fleet** (Redis, target site, 3 workers in separate processes, Prometheus and Grafana):
+**Two images** from one [`Dockerfile`](../Dockerfile), sizes of 21/12/2026:
+
+| Image | Build | Size | Serves |
+|---|---|---:|---|
+| light (the default) | `docker build .` | 286 MB | `FLEET_LANES=http`: every task over plain HTTP |
+| browser | `docker build --target browser .` | 1.12 GB | `FLEET_LANES=browser`: the tasks that need Chromium |
+
+A worker can serve both lanes (`FLEET_LANES=http,browser`), which is what `python -m fleet worker`
+does outside Docker.
+
+**A real fleet** (Redis, target site, 3 light workers and one with a browser, in separate processes,
+Prometheus, Grafana and Jaeger):
 
 ```
 docker compose up -d --build
@@ -25,8 +36,13 @@ docker compose run --rm --no-deps worker python -m fleet verify <run> --out item
 
 Use `--no-deps` with `run`. Without it, compose recreates the target site as a dependency
 and the faults set with `PUT` are lost. The dashboard is at <http://localhost:3001/d/fleet>
-and Prometheus at <http://localhost:9090>. To change the number of workers:
-`WORKERS=6 docker compose up -d`.
+and Prometheus at <http://localhost:9090>, with its alerts at <http://localhost:9090/alerts>. Each
+task's trace is in Jaeger, at <http://localhost:16686>. To change the number of workers:
+`WORKERS=6 BROWSER_WORKERS=0 docker compose up -d`.
+
+Checked on 21/12/2026: a run of 1,234 notices on compose ended `ok` and left 1,296 traces in Jaeger, one
+per task (62 listings and 1,234 details), each with its wait, request, reading and recording. Prometheus
+was scraping the 4 workers, the browser one included, and had the 5 alert rules loaded.
 
 `fleet verify` exits with code 0 only for `ok` and `confirmed_empty`, so it can gate a pipeline.
 
@@ -95,12 +111,15 @@ LIMIT 5;
 ## On Kubernetes, scaling with the queue
 
 [`k8s/`](../k8s/) runs the fleet with [KEDA](https://keda.sh) deciding how many workers there
-are: none without work, one for every 50 tasks left, 8 at most. With Docker, `kubectl` and
+are: none without work, one for every 50 tasks left, 8 at most. The browser workers are a deployment
+of their own ([`k8s/worker-browser.yaml`](../k8s/worker-browser.yaml)), scaled by the browser lane:
+none while it is empty, 2 at most, with 1 GiB of memory and a writable `/tmp` and `/dev/shm`. With Docker, `kubectl` and
 [kind](https://kind.sigs.k8s.io):
 
 ```
 kind create cluster
 docker build -t scraping-fleet:local . && kind load docker-image scraping-fleet:local
+docker build --target browser -t scraping-fleet-browser:local . && kind load docker-image scraping-fleet-browser:local
 kubectl apply --server-side -f https://github.com/kedacore/keda/releases/download/v2.21.2/keda-2.21.2.yaml
 kubectl -n keda wait --for=condition=Available deployment --all --timeout=180s
 kubectl apply -k k8s

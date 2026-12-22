@@ -1,0 +1,23 @@
+{
+ "status": "ok",
+ "message-type": "work-list",
+ "message-version": "1.0.0",
+ "message": {
+  "facets": {
+   "type-name": {
+    "value-count": 2,
+    "values": {
+     "Journal Article": 1236,
+     "Posted Content": 3
+    }
+   }
+  },
+  "total-results": 1239,
+  "items": [],
+  "items-per-page": 1000,
+  "query": {
+   "start-index": 0,
+   "search-terms": null
+  }
+ }
+}

@@ -12,14 +12,18 @@ multiplying addresses is not what they are for.
 Credentials stay in this process. In Redis, metrics and logs a proxy is `host:port#abc123`,
 where the last part tells apart the users of the same gateway.
 
-A failure of the network is charged to the proxy, because from here a proxy that is down and a
-site that is down look the same. So a site that is down puts the proxies to rest too.
+A failure is only charged to the proxy when the error says it was the proxy (`blame_curl`,
+`blame_chromium`): it could not be reached, or refused the credentials (407). When the proxy
+answers that it could not reach the site (a CONNECT refused with 502, say), the site failed and the
+proxy stays. A timeout is charged to neither: a proxy that does not answer and a site that does not
+answer behind it look the same from here. The task is tried again, likely through another proxy.
 """
 
 from __future__ import annotations
 
 import hashlib
 import random
+import re
 from dataclasses import dataclass, field
 from urllib.parse import unquote, urlsplit
 
@@ -27,6 +31,39 @@ from redis.asyncio import Redis
 
 STREAK_TTL_S = 3600
 SCHEMES = ("http", "https", "socks5", "socks5h")
+
+
+# What curl says when it could not use the proxy (the codes of libcurl-errors).
+CURL_PROXY_CODES = {5, 97}  # could not resolve the proxy; the proxy handshake failed
+CHROMIUM_PROXY_ERRORS = (
+    "ERR_PROXY_CONNECTION_FAILED",
+    "ERR_PROXY_AUTH",
+    "ERR_PROXY_CERTIFICATE_INVALID",
+    "ERR_NO_SUPPORTED_PROXIES",
+    "ERR_MANDATORY_PROXY_CONFIGURATION_FAILED",
+)
+
+
+def blame_curl(code: int | None, message: str) -> str | None:
+    """Whose failure a curl error through a proxy was: "proxy", "site" or None (cannot tell)."""
+    tunnel = re.search(r"CONNECT tunnel failed, response (\d+)", message)
+    if tunnel:
+        return "proxy" if tunnel.group(1) == "407" else "site"
+    if code in CURL_PROXY_CODES or (code == 7 and " over proxy " in message):
+        return "proxy"  # with a proxy, curl connects to it, never to the site
+    if code == 28:
+        return None
+    return "site"
+
+
+def blame_chromium(message: str) -> str | None:
+    if any(name in message for name in CHROMIUM_PROXY_ERRORS):
+        return "proxy"
+    if "ERR_TUNNEL_CONNECTION_FAILED" in message:
+        return "site"  # the proxy answered the CONNECT with an error: it could not reach the site
+    if "ERR_TIMED_OUT" in message or "Timeout" in message:
+        return None
+    return "site"
 
 
 class NoProxy(Exception):

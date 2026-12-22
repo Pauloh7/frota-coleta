@@ -7,17 +7,22 @@ what goes wrong.
 
 from __future__ import annotations
 
+import copy
 import io
+import json
 import re
 import zipfile
 from collections import Counter
 from dataclasses import dataclass, field
 from html import escape
+from typing import Annotated
 
-from fastapi import FastAPI, Request
+from fastapi import Body, FastAPI, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
-from .test_ncevp import DETAIL, EXPORT, P1, ROW
+from .test_ncevp import DETAIL, EXPORT, NOTES, P1, ROW
+
+NOTE = NOTES["Records"][0]
 
 PAGE_SIZE = 10
 CARD_ID, NUMBER, TITLE = (
@@ -59,6 +64,21 @@ class Trouble:
     export_without: int = 0  # rows missing from the end of the spreadsheet
     two_buttons: bool = False  # another button like the export's
     never_counts: bool = False  # the count stays at "Updating results"
+    notes_lose: str = ""  # this solicitation's last attachment is missing from the list, not from the count
+    notes_of_other: str = ""  # this solicitation's first attachment is tied to another one
+    token_posts: int = 0  # a token works for this many requests, then gets a 500 (0: forever)
+
+
+def attachments(card: dict[str, str], n: int) -> list[dict]:
+    """The recorded attachment, `n` times, tied to this solicitation."""
+    out = []
+    for i in range(n):
+        r = copy.deepcopy(NOTE)
+        r["Id"] = f"{i:08x}-{card['id'][:8][:4]}-f111-a2d0-001dd80db495"
+        r["AttachmentFileName"] = f"Addendum {i + 1} {card['number']}.pdf"
+        r["Attributes"][0]["Value"]["Id"] = card["id"]
+        out.append(r)
+    return out
 
 
 def solicitations(count: int) -> list[dict[str, str]]:
@@ -146,6 +166,50 @@ def create_portal(count: int, trouble: Trouble | None = None) -> FastAPI:
         if r := refused("detail"):
             return r
         card = next(c for c in cards if c["id"] == id)
-        return DETAIL.replace(NUMBER, card["number"])
+        return DETAIL.replace(NUMBER, card["number"]).replace(CARD_ID, card["id"])
+
+    # A token per session (its cookie), as the portal's anti-forgery does.
+    app.state.tokens = {}
+
+    @app.get("/_layout/tokenhtml", response_class=HTMLResponse)
+    async def token():
+        app.state.requests["token"] += 1
+        value = f"t{app.state.requests['token']}"
+        app.state.tokens[value] = 0
+        response = HTMLResponse(f'<input name="__RequestVerificationToken" type="hidden" value="{value}" />')
+        response.set_cookie("__RequestVerificationToken", f"cookie-{value}")
+        return response
+
+    @app.post("/_services/entity-notes/863ea987-6d3e-ed11-9daf-001dd805ec0b")
+    async def notes(
+        request: Request,
+        body: Annotated[dict, Body()],
+        token: Annotated[str, Header(alias="__RequestVerificationToken")] = "",
+    ):
+        if r := refused("notes"):
+            return r
+        uses = app.state.tokens.get(token)
+        if uses is None or request.cookies.get("__RequestVerificationToken") != f"cookie-{token}":
+            return HTMLResponse("<html>error</html>", status_code=500)
+        if trouble.token_posts and uses >= trouble.token_posts:
+            return HTMLResponse("<html>error</html>", status_code=500)
+        app.state.tokens[token] = uses + 1
+        card = next(c for c in cards if c["id"] == body["regarding"]["Id"])
+        n = cards.index(card)
+        records = attachments(card, 17 if n == 19 else n % 4)
+        count = len(records)
+        if trouble.notes_lose == card["id"]:
+            records = records[:-1]
+        if trouble.notes_of_other == card["id"]:
+            records[0]["Attributes"][0]["Value"]["Id"] = cards[0]["id"]
+        size, page = body["pageSize"], body["page"]
+        shown = records[(page - 1) * size : page * size]
+        # As on the real portal (21/12/2026): MoreRecords false even with another page, PageCount says.
+        body = {"MoreRecords": False, "Records": shown, "ItemCount": count, "PageNumber": page, "PageSize": size}
+        body["PageCount"] = -(-count // size)  # from the count, so a list that lost one keeps its pages
+        return Response(
+            json.dumps(body),
+            media_type="application/json",
+        )
 
     return app

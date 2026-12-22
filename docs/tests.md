@@ -2,12 +2,14 @@
 
 # Tests
 
-`pytest -n 5`: 239 tests, about 40 s (21/12/2026). They use an in-memory Redis, and the ones with a
+`pytest -n 5`: 317 tests, about 45 s (21/12/2026). They use an in-memory Redis, and the ones with a
 browser need `playwright install --only-shell chromium`. With
 `TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
 **erased** before each test. [CI](../.github/workflows/ci.yml) does both, and also starts the
 fleet on compose with faults switched on and on a kind cluster with KEDA, and requires an
-`ok` verdict in both.
+`ok` verdict in both. CI also type-checks the package with mypy and tests the alert rules with
+`promtool test rules` ([`infra/alerts_test.yml`](../infra/alerts_test.yml)): each rule fires when it
+should and stays quiet just before.
 
 - **Target site reader** ([`tests/test_notices.py`](../tests/test_notices.py)): the HTML the
   site itself generates, and mutations of it. First, middle and last row removed; `td`
@@ -41,24 +43,43 @@ fleet on compose with faults switched on and on a kind cluster with KEDA, and re
   of the first, middle and last row empty; renamed columns; a page skipped, repeated or not walked; the
   count missing, still updating or changing on the way; a row missing from the spreadsheet or only
   there; each field of the detail missing, even the optional ones; the 200 for an id that does not exist.
+  Attachments, from the recorded answer: the first, middle and last of 17 missing from two pages; a page
+  fewer pages read than `PageCount`; the
+  recorded answer of 18 attachments in two pages, whose `MoreRecords` is false on both; one given twice; each field empty or of another type; one tied
+  to another solicitation; a count with no list. None comes out as fewer attachments.
 - **Browser** ([`tests/test_browser.py`](../tests/test_browser.py)): real Chromium against a
   [stand-in for that portal](../tests/fake_evp.py). A 429 at any step pauses the fleet without waiting
   for the step to time out; a 403 is not insisted on; rows that move make the walk start over; a lost
-  row never ends `ok`; every step waits for its turn; the details never open the browser.
+  row never ends `ok`; every step waits for its turn; the details never open the browser. Each detail
+  brings its attachments with the session's token, the 20th in two pages; an attachment missing from
+  the list, or tied to another solicitation, never ends `ok`; a token that stops working is replaced.
+  Light and browser workers each take only their lane.
 - **Proxies** ([`tests/test_proxies.py`](../tests/test_proxies.py)), with small ones on the machine:
   every request goes through them, the browser's too; a dead one is put aside; with all of them down
   the site gets nothing; more proxies do not raise the pace; the credentials are in no log, verdict nor
-  Redis key.
+  Redis key. A site that is down behind a live proxy, a proxy that answers 502 to the CONNECT and one that
+  does not answer leave it in use, over HTTP, HTTPS and in Chromium; the errors curl_cffi and Chromium
+  gave on 21/12/2026 are each charged to the right side.
 - **Database** ([`tests/test_storage.py`](../tests/test_storage.py)), on SQLite here and on MySQL
   with `TEST_DATABASE_URL`, whose fleet tables are **dropped**: the migrations create exactly
   the models; a collected run comes back identical, and storing it again adds nothing; a
   changed item gets a new version and the old run keeps its own; a wrong count and a failure
   halfway leave nothing behind; four stores at the same time all succeed; an incomplete run
-  has no items until it is fixed; only the missing days are seeded.
+  has no items until it is fixed; only the missing days are seeded. The changes between runs come only
+  from two `ok` runs: an `incomplete` one in between is skipped.
 - **Daily collection** ([`tests/test_daily.py`](../tests/test_daily.py)), offline: only the missing
   days, one after the other; a passing failure gets another round; a bad day is on record and is
   given up on; out of time, it stops cleanly and the next call asks for nothing twice; no item is
   left behind with `--verdicts-only`; the page says which days are missing.
+- **Crossref** ([`tests/test_crossref.py`](../tests/test_crossref.py)): [its own page](crossref.md#tested).
+- **Traces** ([`tests/test_tracing.py`](../tests/test_tracing.py)), kept in memory: every task of a run
+  with 5xx faults has its trace, with the wait, the request, the reading and the recording, or the
+  failure that made it come back; each detail is linked to the listing that published it; a dead task
+  is an error with its reason; a browser session shows each turn it waited for; without an endpoint
+  nothing is set up.
+- **Lanes** ([`tests/test_queue.py`](../tests/test_queue.py)): a browser task goes to its lane and
+  stays there when retried, handed back, killed or requeued; a dead browser worker's task is taken by
+  another one; a worker with both lanes alternates; an unknown lane is refused.
 - **End to end** ([`tests/test_end_to_end.py`](../tests/test_end_to_end.py)): three workers
   against the target site.
   - Without faults and with transient faults: `ok`, and each item is compared field by

@@ -19,12 +19,19 @@
 - SIGPub: the accepted edition labels are the ones seen on 20/12/2026 (`4246` and
   `4246a extraordinária`). Any other format kills the listing with `UnknownStructure`, on
   purpose.
-- One Docker image for every worker, with Chromium in it: 1.12 GB, against 286 MB before (21/12/2026).
-  Any worker may get a browser task, so there is no light image nor a queue of its own for the browser.
-- North Carolina: attachments, addenda and additional commodity codes load by script on each
-  solicitation's page and are not collected. The database stores the run, but `daily` and `seed-missing`
-  only take sources collected by day.
+- North Carolina: the additional commodity codes load by script on each solicitation's page and are
+  not collected, nor are the files of the attachments (their name, size and link are). `daily` and
+  `seed-missing` only take sources collected by day; the daily workflow seeds it by itself.
+- North Carolina: workers that start at the same time may each ask for a token before the first one
+  is kept, so there can be up to one per slot (`FLEET_CONCURRENCY`).
+- Crossref: the facet is a count of the same API, not a second source, and its old documentation says
+  counts are processed in batch every 24 hours. On the three days measured it matched the walk exactly;
+  a day where it does not is `incomplete`, never `ok`.
+- Crossref: a cursor is walked page by page; Crossref does not say on the pages read how long one stays
+  valid. A day held up long enough by retries may need to run again.
 - A walk through the listing starts over if a solicitation opens or closes meanwhile. After
   `FLEET_MAX_ATTEMPTS` (5 by default) it is a dead task, to run again with `requeue-dead`.
-- Proxies: from here, a proxy that is down and a site that is down look the same, so a site that is
-  down puts them to rest too. Chromium takes no SOCKS5 proxy with a password.
+- Proxies: a timeout is charged to neither the proxy nor the site, so a proxy that hangs without
+  answering is not put aside; the task is tried again. Chromium takes no SOCKS5 proxy with a password.
+- Alerts: there is no Alertmanager, so nobody is told; they show in Prometheus. The Kubernetes
+  manifests have no Prometheus at all.

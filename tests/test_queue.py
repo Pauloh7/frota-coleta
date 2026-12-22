@@ -3,6 +3,8 @@ from __future__ import annotations
 import asyncio
 import time
 
+import pytest
+
 from fleet.pacing import current_interval, pause_domain, record_429, record_ok, wait_turn
 from fleet.queue import Queue
 from fleet.tasks import Task
@@ -244,3 +246,65 @@ async def test_the_learned_pace_lasts_while_there_are_requests(redis):
     await almost_expired()
     await record_429(redis, "target", None, **args)
     assert await renewed()
+
+
+# Lanes
+
+
+def browser_task(url: str = "https://evp.nc.gov/solicitations/?status=0") -> Task:
+    return Task(run="r1", source="ncevp", kind="listing", url=url)
+
+
+async def test_a_task_that_needs_a_browser_goes_to_its_lane(redis):
+    queue = await new_queue(redis)
+    http = Queue(redis, lanes=("http",))
+    browser = Queue(redis, lanes=("browser",))
+    await queue.publish(browser_task())
+    await queue.publish(Task(run="r1", source="ncevp", kind="detail", url="https://evp.nc.gov/d/1"))
+    assert await queue.pending(("browser",)) == 1 and await queue.pending(("http",)) == 1
+    first = await http.claim("light", block_ms=10)
+    assert first.task.kind == "detail" and await http.claim("light", block_ms=10) is None
+    claim = await browser.claim("heavy", block_ms=10)
+    assert claim.task.kind == "listing" and claim.lane == "browser"
+
+
+async def test_a_browser_task_stays_in_its_lane_when_retried_requeued_or_handed_back(redis):
+    queue = await new_queue(redis)
+    http, browser = Queue(redis, lanes=("http",)), Queue(redis, lanes=("browser",))
+    await queue.publish(browser_task())
+    await browser.reschedule(await browser.claim("b", block_ms=10), "IncompletePage: x", wait_s=0)
+    assert await http.release_scheduled() == 0  # not its lane
+    assert await browser.release_scheduled() == 1
+    claim = await browser.claim("b", block_ms=10)
+    assert await browser.hand_back(claim)
+    claim = await browser.claim("b", block_ms=10)
+    await browser.kill(claim, "IncompletePage (after 5 attempts): x")
+    assert await http.requeue_dead("r1") == 1
+    assert await http.claim("light", block_ms=10) is None
+    assert (await browser.claim("b", block_ms=10)).task.attempts == 0
+
+
+async def test_a_dead_browser_worker_task_is_recovered_by_another_browser_worker(redis):
+    queue = await new_queue(redis, claim_ms=50)
+    browser = Queue(redis, claim_timeout_ms=50, lanes=("browser",))
+    await queue.publish(browser_task())
+    assert await browser.claim("dead", block_ms=10)
+    await asyncio.sleep(0.1)
+    assert await Queue(redis, claim_timeout_ms=50, lanes=("http",)).claim("light", block_ms=10) is None
+    recovered = await browser.claim("alive", block_ms=10)
+    assert recovered.lane == "browser" and recovered.deliveries == 2
+
+
+async def test_both_lanes_are_served_without_one_waiting_for_the_other(redis):
+    queue = await new_queue(redis)
+    for i in range(3):
+        await queue.publish(browser_task(f"https://evp.nc.gov/l/{i}"))
+        await queue.publish(Task(run="r1", source="ncevp", kind="detail", url=f"https://evp.nc.gov/d/{i}"))
+    lanes = [(await queue.claim("both", block_ms=10)).lane for _ in range(6)]
+    assert sorted(lanes) == ["browser"] * 3 + ["http"] * 3
+    assert lanes[:2] in (["http", "browser"], ["browser", "http"])  # it alternates
+
+
+def test_an_unknown_lane_is_refused(redis):
+    with pytest.raises(ValueError):
+        Queue(redis, lanes=("gpu",))

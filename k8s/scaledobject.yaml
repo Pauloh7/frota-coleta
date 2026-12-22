@@ -29,3 +29,30 @@ spec:
         address: redis.fleet.svc.cluster.local:6379
         listName: fleet:scheduled
         listLength: "50"
+---
+# The workers of the browser lane follow their own work left, with the same two triggers.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker-browser
+spec:
+  scaleTargetRef: { name: worker-browser }
+  minReplicaCount: 0
+  maxReplicaCount: 2 # each one is a Chromium
+  pollingInterval: 5
+  cooldownPeriod: 30 # from the last task to zero workers
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown: { stabilizationWindowSeconds: 30 }
+  triggers:
+    - type: redis-streams
+      metadata:
+        address: redis.fleet.svc.cluster.local:6379
+        stream: fleet:tasks:browser
+        streamLength: "1" # one walk through a listing is minutes long
+    - type: redis
+      metadata:
+        address: redis.fleet.svc.cluster.local:6379
+        listName: fleet:scheduled:browser
+        listLength: "1"

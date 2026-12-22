@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
+import socket
 import time
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
@@ -15,7 +16,7 @@ from fleet import state
 from fleet.browser import Browser
 from fleet.config import Config
 from fleet.fetcher import HttpFetcher
-from fleet.proxies import NoProxy, Proxy, ProxyPool
+from fleet.proxies import NoProxy, Proxy, ProxyPool, blame_chromium, blame_curl
 from fleet.queue import Queue
 from fleet.sources import SOURCES
 from fleet.worker import run
@@ -55,7 +56,11 @@ class ForwardProxy:
             path = parts.path + (f"?{parts.query}" if parts.query else "")
             self.paths.append(path)
             kept = [f"{k}: {v}" for k, v in headers.items() if not k.lower().startswith(("proxy-", "connection"))]
-            up_reader, up_writer = await asyncio.open_connection(parts.hostname, parts.port)
+            try:
+                up_reader, up_writer = await asyncio.open_connection(parts.hostname, parts.port)
+            except OSError:  # as a real proxy does when it cannot reach the site
+                writer.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                return
             request = "\r\n".join([f"{method} {path} HTTP/1.1", *kept, "Connection: close", "", ""])
             up_writer.write(request.encode("latin-1") + body)
             writer.write(await up_reader.read())
@@ -226,3 +231,94 @@ def test_what_chromium_gets():
     assert proxy.for_browser() == {"server": "http://host:8080", "username": "us@er", "password": "p:ss"}
     with pytest.raises(ValueError, match="SOCKS5"):
         Proxy.parse("socks5://u:p4ss@host:1080").for_browser()
+
+
+# Whose failure it was
+
+
+async def refusing_connect(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    """A proxy that cannot reach any site: CONNECT answered with 502."""
+    await reader.readuntil(b"\r\n\r\n")
+    writer.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
+    await writer.drain()
+    writer.close()
+
+
+async def silent(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    await asyncio.sleep(30)
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+async def is_down(redis, pool: ProxyPool) -> bool:
+    return await redis.pttl(f"fleet:proxy:{pool.proxies[0].name}:down") > 0
+
+
+async def test_a_site_that_is_down_does_not_put_the_proxy_aside(redis):
+    async with forward_proxies(1) as (proxy,):
+        pool = ProxyPool(redis, [proxy.url])
+        fetcher = HttpFetcher(timeout_s=5, proxies=pool)
+        response = await fetcher.fetch("http://127.0.0.1:9/notices")  # nobody listens there
+        await fetcher.close()
+    assert response.status == 502  # the proxy's answer, which the worker handles as a 5xx of the site
+    assert not await is_down(redis, pool)
+
+
+@pytest.mark.parametrize(("handler", "blame"), [(refusing_connect, "site"), (silent, None)])
+async def test_over_https_only_an_error_of_the_proxy_puts_it_aside(redis, handler, blame):
+    server = await asyncio.start_server(handler, "127.0.0.1", 0)
+    pool = ProxyPool(redis, [f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"])
+    fetcher = HttpFetcher(timeout_s=2, proxies=pool)
+    try:
+        response = await fetcher.fetch("https://example.invalid/")
+    finally:
+        await fetcher.close()
+        server.close()
+    assert response.status is None and response.blame == blame, response.network_error
+    assert not await is_down(redis, pool)
+    assert await pool.pick()  # still there for the next request
+
+
+async def test_the_browser_does_not_blame_the_proxy_for_the_site(redis, monkeypatch):
+    async with forward_proxies(1) as (proxy,):
+        pool = ProxyPool(redis, [proxy.url])
+        browser = Browser(timeout_s=5, proxies=pool)
+        monkeypatch.setattr(SOURCES["ncevp"], "base", f"http://127.0.0.1:{free_port()}")  # Chromium refuses :9
+        task = SOURCES["ncevp"].seed("r1", status="open")[0]
+        try:
+            response = await browser.browse(SOURCES["ncevp"], task, lambda: asyncio.sleep(0))
+        finally:
+            await browser.close()
+    assert response.status == 502
+    assert not await is_down(redis, pool)
+
+
+# The messages are the ones curl_cffi 0.13 and Chromium 149 gave on 21/12/2026.
+CURL = [
+    (7, "curl: (7) Failed to connect to example.com:443 over proxy 127.0.0.1 after 17 ms: Could not connect", "proxy"),
+    (5, "curl: (5) Could not resolve proxy: no-such-proxy.invalid (Domain name not found)", "proxy"),
+    (7, "curl: (7) CONNECT tunnel failed, response 502.", "site"),
+    (56, "curl: (56) CONNECT tunnel failed, response 407", "proxy"),
+    (28, "curl: (28) Connection timed out after 3008 milliseconds.", None),
+    (35, "curl: (35) TLS connect error", "site"),
+]
+CHROMIUM = [
+    ("Page.goto: net::ERR_PROXY_CONNECTION_FAILED at https://example.com/", "proxy"),
+    ("Page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://example.com/", "site"),
+    ("Page.goto: Timeout 4000ms exceeded.", None),
+    ("Page.goto: net::ERR_NAME_NOT_RESOLVED at https://example.com/", "site"),
+]
+
+
+@pytest.mark.parametrize(("code", "message", "blame"), CURL)
+def test_whose_failure_a_curl_error_is(code, message, blame):
+    assert blame_curl(code, message) == blame
+
+
+@pytest.mark.parametrize(("message", "blame"), CHROMIUM)
+def test_whose_failure_a_chromium_error_is(message, blame):
+    assert blame_chromium(message) == blame

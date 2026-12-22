@@ -16,6 +16,7 @@ class Task(BaseModel):
     attempts: int = 0
     deferrals: int = 0  # rescheduled because of a 429: does not count as an attempt
     last_error: str | None = None
+    parent: str | None = None  # traceparent of the task that published this one (tracing.py)
 
     def key(self) -> str:
         """The task's identity within the run, used so the same thing is never published twice.

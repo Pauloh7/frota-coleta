@@ -64,3 +64,58 @@ jobs:
           python -m fleet history sigpub --association amupe --since "$SINCE" > history.md
           cat history.md >> "$GITHUB_STEP_SUMMARY"
           bash scripts/data_branch.sh save history.md
+
+  # After the gazette (one job at a time on the data branch): the open solicitations of North
+  # Carolina, with their attachments, and what changed since the last run proven complete.
+  ncevp:
+    name: Collect North Carolina
+    needs: collect
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    # 209 solicitations on 21/12/2026: a browser session for the listing, then two requests each at one
+    # every 3 s. About 25 minutes.
+    timeout-minutes: 60
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 2s --health-retries 15
+    env:
+      FLEET_REDIS_URL: redis://127.0.0.1:6379/0
+      FLEET_DATABASE_URL: sqlite:///data/fleet.db
+      FLEET_CONCURRENCY: "3"
+      FLEET_TIMEOUT_S: "60"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install ".[browser]"
+      - run: python -m playwright install --with-deps --only-shell chromium
+
+      - name: History from the data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/data_branch.sh fetch
+
+      - name: Collect
+        run: |
+          python -m fleet seed ncevp | tee run.txt
+          python -m fleet worker --until-empty
+          code=0
+          python -m fleet verify "$(tail -n 1 run.txt)" > verdict.json || code=$?
+          { echo '```json'; cat verdict.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      # Red if the run is not proven complete. Its verdict is stored anyway, its items are not.
+      - name: Store
+        if: ${{ !cancelled() }}
+        run: python -m fleet store "$(tail -n 1 run.txt)"
+
+      - name: Save the changes to the data branch
+        if: ${{ !cancelled() }}
+        run: |
+          python -m fleet changes ncevp > ncevp.md
+          cat ncevp.md >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/data_branch.sh keep ncevp.md

@@ -11,10 +11,21 @@ python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"
 .venv/Scripts/python -m pytest
 ```
 
-Só os testes com navegador e a [fonte da Carolina do Norte](ncevp.md) precisam do Chromium. A imagem
-Docker já o traz.
+Só os testes com navegador e a [fonte da Carolina do Norte](ncevp.md) precisam do Chromium. O
+Playwright é o extra opcional `[browser]` (`pip install ".[browser]"`); o `[dev]` já o traz.
 
-**Frota de verdade** (Redis, site-alvo, 3 workers em processos separados, Prometheus e Grafana):
+**Duas imagens**, do mesmo [`Dockerfile`](../../Dockerfile), tamanhos de 21/12/2026:
+
+| Imagem | Construção | Tamanho | Atende |
+|---|---|---:|---|
+| leve (a padrão) | `docker build .` | 286 MB | `FLEET_LANES=http`: toda tarefa por HTTP puro |
+| navegador | `docker build --target browser .` | 1,12 GB | `FLEET_LANES=browser`: as tarefas que precisam do Chromium |
+
+Um worker pode atender as duas faixas (`FLEET_LANES=http,browser`), que é o que o `python -m fleet
+worker` faz fora do Docker.
+
+**Frota de verdade** (Redis, site-alvo, 3 workers leves e um com navegador, em processos separados,
+Prometheus, Grafana e Jaeger):
 
 ```
 docker compose up -d --build
@@ -25,8 +36,14 @@ docker compose run --rm --no-deps worker python -m fleet verify <execucao> --out
 
 Use `--no-deps` no `run`. Sem ele, o compose recria o site-alvo como dependência, e as
 falhas ligadas com `PUT` se perdem. O painel fica em <http://localhost:3001/d/fleet>, e o
-Prometheus em <http://localhost:9090>. Para mudar o número de workers:
-`WORKERS=6 docker compose up -d`.
+Prometheus em <http://localhost:9090>, com os alertas em <http://localhost:9090/alerts>. O trace de
+cada tarefa fica no Jaeger, em <http://localhost:16686>. Para mudar o número de workers:
+`WORKERS=6 BROWSER_WORKERS=0 docker compose up -d`.
+
+Conferido em 21/12/2026: uma execução de 1.234 avisos no compose terminou `ok` e deixou 1.296 traces no
+Jaeger, um por tarefa (62 listagens e 1.234 detalhes), cada um com a espera, o pedido, a leitura e a
+gravação. O Prometheus lia os 4 workers, o de navegador inclusive, e tinha as 5 regras de alerta
+carregadas.
 
 `fleet verify` sai com código 0 só para `ok` e `confirmed_empty`, então dá para usar como
 trava num pipeline.
@@ -98,12 +115,16 @@ LIMIT 5;
 ## No Kubernetes, escalando com a fila
 
 [`k8s/`](../../k8s/) roda a frota com o [KEDA](https://keda.sh) decidindo quantos workers existem:
-nenhum sem trabalho, um para cada 50 tarefas que faltam, no máximo 8. Com Docker, `kubectl` e
+nenhum sem trabalho, um para cada 50 tarefas que faltam, no máximo 8. Os workers com navegador
+são um deployment à parte ([`k8s/worker-browser.yaml`](../../k8s/worker-browser.yaml)), escalado pela
+faixa do navegador: nenhum enquanto ela está vazia, no máximo 2, com 1 GiB de memória e `/tmp` e
+`/dev/shm` graváveis. Com Docker, `kubectl` e
 [kind](https://kind.sigs.k8s.io):
 
 ```
 kind create cluster
 docker build -t scraping-fleet:local . && kind load docker-image scraping-fleet:local
+docker build --target browser -t scraping-fleet-browser:local . && kind load docker-image scraping-fleet-browser:local
 kubectl apply --server-side -f https://github.com/kedacore/keda/releases/download/v2.21.2/keda-2.21.2.yaml
 kubectl -n keda wait --for=condition=Available deployment --all --timeout=180s
 kubectl apply -k k8s

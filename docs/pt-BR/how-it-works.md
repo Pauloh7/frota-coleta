@@ -4,8 +4,9 @@
 
 ```
                  ┌─────────────── Redis ───────────────┐
- seed ──▶        │ fleet:tasks (stream, grupo fleet)   │ ◀── XREADGROUP / XAUTOCLAIM
-                 │ fleet:scheduled (zset: próxima vez) │
+ seed ──▶        │ fleet:tasks, fleet:tasks:browser    │ ◀── XREADGROUP / XAUTOCLAIM
+                 │   (streams, grupo fleet: 2 faixas)  │
+                 │ fleet:scheduled[:browser] (retentar)│
                  │ fleet:pace:{domínio} (SET NX PX)    │
                  │ fleet:run:{id}:*  (estado)          │
                  └─────────────────────────────────────┘
@@ -23,6 +24,11 @@
   morreu vai para outro com `XAUTOCLAIM` depois do prazo de reserva. O que precisa
   acontecer de uma vez só (devolver ao stream uma tarefa agendada, renovar só a reserva que
   ainda é sua, reenfileirar, limpar) é um script Lua.
+- **Faixas**: a tarefa que precisa de navegador vai para `fleet:tasks:browser`, as outras para
+  `fleet:tasks`, e as novas tentativas ficam na faixa dela. O worker atende as faixas de `FLEET_LANES`.
+  A imagem leve (286 MB, sem Playwright) atende `http`; a de navegador (1,12 GB, com Chromium) atende
+  `browser` (as duas construídas em 21/12/2026). Assim cada grupo escala pelo próprio trabalho, e um
+  pod de 1 GB de memória só fica de pé enquanto há listagem para percorrer.
 - **Novas tentativas** ([`fleet/worker.py`](../../fleet/worker.py)): rede, 5xx, página
   incompleta e bloqueio voltam com espera exponencial e sorteio, até
   `FLEET_MAX_ATTEMPTS`. Layout desconhecido, página que se contradiz e 404 de algo que a
@@ -47,7 +53,8 @@
   no [limite do site real](sigpub.md#o-site-limita-por-volume-e-responde-429-sem-prazo).
 - **Fontes** ([`fleet/sources/`](../../fleet/sources/)): cada fonte diz como semear uma
   execução, como ler cada tipo de tarefa e quais precisam de
-  [um navegador](ncevp.md). A leitura devolve as tarefas novas, os totais
+  [um navegador](ncevp.md) e quais fazem alguns pedidos que dividem cookies (`session_kinds`).
+  A leitura devolve as tarefas novas, os totais
   que a página anunciou por grupo, os ids listados, os itens e, se houver, uma
   conferência independente.
 - **Leitura do site-alvo** ([`fleet/sources/notices.py`](../../fleet/sources/notices.py)):
@@ -56,6 +63,17 @@
   - Estrutura ausente é `UnknownStructure`, nunca "zero avisos".
   - A página de bloqueio e a mensagem de "nenhum aviso" só são reconhecidas pelo elemento e pelo texto inteiro, e só quando a estrutura de resultado não está na página.
   - Campo vazio, data impossível e valor fora do formato são erro.
+- **Traces** ([`fleet/tracing.py`](../../fleet/tracing.py)): com `OTEL_EXPORTER_OTLP_ENDPOINT`
+  definido, cada tarefa é um trace, com um span para cada espera da vez, o pedido (ou a sessão de
+  navegador ou de HTTP), a leitura e a gravação. O resultado e a falha são atributos, e a tarefa morta
+  é um erro. Cada detalhe tem um vínculo com a listagem que o publicou, para a execução não virar um
+  trace só de milhares de spans. O compose manda para o Jaeger (<http://localhost:16686>). Sem a
+  variável, nada é registrado.
+- **Alertas** ([`infra/alerts.yml`](../../infra/alerts.yml)): o Prometheus levanta um quando tarefas
+  morrem, quando um layout deixa de ser lido, quando mais de uma resposta em dez é 429 por 10 minutos,
+  quando há trabalho esperando e nada termina por 15 minutos, e quando um proxy falha mais da metade
+  das vezes. Cada regra tem teste ([`infra/alerts_test.yml`](../../infra/alerts_test.yml),
+  `promtool test rules`, no CI). Não há Alertmanager: eles aparecem em <http://localhost:9090/alerts>.
 - **Veredito** ([`fleet/state.py`](../../fleet/state.py)):
 
 | Situação | Quando |
