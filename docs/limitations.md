@@ -10,7 +10,7 @@
 - The daily workflow starts with an empty Redis. A day the time runs out on goes on in the next run, but
   one whose machine is lost, or stopped by GitHub, starts over from the last point saved.
 - GitHub starts scheduled runs late: the first one, set for 04:37 on 22/12/2026, was created at 12:16.
-  The watchdog that says no run started is scheduled by GitHub too.
+  The watchdog that says no scheduled run started is scheduled by GitHub too.
 - The Kubernetes manifests have no database, and no Prometheus nor Grafana: the pods expose `/metrics` and
   carry the usual scrape annotations, but nothing there reads them.
 - Reading the PDF of the 467-page edition takes about 42 s. The claim is renewed meanwhile

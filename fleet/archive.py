@@ -19,7 +19,7 @@ async def store_runs(redis: Redis, engine: Engine, runs: list[str]) -> tuple[lis
     queue = Queue(redis)
     stored, unfinished = [], []
     for run in runs or await redis.zrange(RUNS, 0, -1):
-        verdict = await state.verdict(redis, queue, run)
+        verdict = await state.verdict(redis, queue, run, sample=None)
         if verdict["status"] in ("running", "not_found"):
             unfinished.append(f"{run}: {verdict['status']}")
             continue
