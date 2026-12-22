@@ -7,3 +7,4 @@ __pycache__/
 *.egg-info/
 # The data branch, checked out by scripts/data_branch.sh
 /data/
+site/

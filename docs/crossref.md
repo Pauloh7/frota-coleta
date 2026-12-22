@@ -10,6 +10,13 @@ had indexed in [Crossref](https://www.crossref.org/) on each day. By default the
 python -m fleet seed crossref --from 2026-12-17 --until 2026-12-19 [--prefix 10.1590]
 ```
 
+The [Daily collection](../.github/workflows/daily.yml) workflow takes the day before, and up to two
+more while some are missing, and keeps only the verdicts:
+
+```
+python -m fleet daily crossref --since 2026-12-21 --limit 3 --max-minutes 20 --verdicts-only
+```
+
 Here there are no pages to parse, but the question is the same: did the walk bring every work?
 
 ## How it walks

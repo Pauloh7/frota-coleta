@@ -87,6 +87,9 @@ python -m fleet history sigpub --association amupe --since 2026-12-17
 - **Uma falha abre uma issue** ([`scripts/daily_issue.sh`](../../scripts/daily_issue.sh)), uma por vez,
   fechada pela próxima execução que terminar bem. Um [vigia](../../.github/workflows/watchdog.yml) também
   a abre quando nenhuma execução agendada começou em 30 horas: o GitHub as atrasa, 7 h 39 min em 22/12/2026.
+- **Uma página pública** ([`fleet/page.py`](../../fleet/page.py)): `python -m fleet page` a escreve a
+  partir do banco, e [um workflow](../../.github/workflows/page.yml) a publica [aqui](https://pauloh7.github.io/scraping-fleet/pt.html)
+  depois de cada coleta, boa ou ruim. Do diário ela só tem contagens e vereditos.
 - **As tarefas mortas ganham mais uma rodada** no fim do dia, quando a falha passageira do site já
   passou. A que não era passageira morre de novo depois de um ou poucos pedidos.
 - **Um dia ruim é tentado de novo** nas chamadas seguintes, até `--max-tries` execuções (3) do

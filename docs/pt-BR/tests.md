@@ -2,7 +2,7 @@
 
 # Testes
 
-`pytest -n 5`: 338 testes, que levam cerca de 45 s (22/12/2026). Usam um Redis em memória, e os de
+`pytest -n 5`: 350 testes, que levam cerca de 45 s (22/12/2026). Usam um Redis em memória, e os de
 navegador precisam de `playwright install --only-shell chromium`.
 Com `TEST_REDIS_URL`, os de fila e os de ponta a ponta rodam contra um servidor de verdade,
 cujo banco é **apagado** antes de cada teste. O [CI](../../.github/workflows/ci.yml) faz os dois, e
@@ -73,6 +73,9 @@ quando deve e fica quieta logo antes.
   faltam, um depois do outro; a falha passageira ganha outra rodada; o dia ruim fica registrado e
   uma hora se desiste dele, até o leitor mudar; todo código que não bate é guardado; sem tempo, para de forma limpa e a chamada seguinte não pede nada duas
   vezes; nenhum item fica para trás com `--verdicts-only`; a página diz que dias faltam.
+- **Página de resultados** ([`tests/test_page.py`](../../tests/test_page.py)): os dias ruins e os que faltam
+  aparecem; o que difere é marcado no gráfico; o que o site escreveu é escapado, e só link do portal vira
+  link; sem script e sem nada carregado de fora; os dois idiomas têm os mesmos textos.
 - **Dia deixado no meio** ([`tests/test_halfway.py`](../../tests/test_halfway.py)): parado depois de 2, 100,
   200 e 215 pedidos, ele continua num Redis vazio, termina com o veredito de um dia sem interrupção e não
   pede nenhuma página duas vezes; o arquivo não tem título nem texto de matéria; um arquivo danificado é

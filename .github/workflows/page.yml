@@ -1,0 +1,46 @@
+name: Results page
+
+# The public page, built from the data branch after each daily collection, good or bad.
+on:
+  workflow_run:
+    workflows: ["Daily collection"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: results-page
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      FLEET_DATABASE_URL: sqlite:///data/fleet.db
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install .
+      - name: History from the data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/data_branch.sh fetch
+      - run: python -m fleet page --out site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

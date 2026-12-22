@@ -27,7 +27,8 @@ Each day is checked against the codes printed in the PDF editions of that day.
 | 18/12/2026 | 606 | 606 | 606 | [`ok`](examples/verdict_amupe_2026-12-18.json) |
 
 It now runs [every day on GitHub Actions](docs/sigpub.md#collected-every-day). The result of each
-day, bad ones included, goes to the [`data` branch](https://github.com/Pauloh7/scraping-fleet/tree/data).
+day, bad ones included, goes to the [`data` branch](https://github.com/Pauloh7/scraping-fleet/tree/data)
+and to the [results page](https://pauloh7.github.io/scraping-fleet/).
 
 The [vendor portal of North Carolina](docs/ncevp.md), USA, only shows its listing to a browser. The fleet
 opens one for that and for nothing else: the listing by clicking, then each solicitation and its
@@ -64,7 +65,7 @@ type of work is a group, and the count the API gives per type must equal what th
   with a browser by the listings left.
 - **History in MySQL**: every version of each item, and only the missing days are collected.
 - **Metrics and alerts** in Prometheus and Grafana, with each alert rule tested; **a trace per task**
-  (OpenTelemetry, in Jaeger); 338 tests, some on real Redis, MySQL and Chromium, and mypy, in
+  (OpenTelemetry, in Jaeger); 350 tests, some on real Redis, MySQL and Chromium, and mypy, in
   [CI](.github/workflows/ci.yml).
 
 ![Grafana during a run: about 40 requests per second, the queue rising to 4,000 tasks and falling to zero, and the pages that came blocked or incomplete.](docs/img/grafana.png)
