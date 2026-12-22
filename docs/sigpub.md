@@ -27,7 +27,8 @@ Tasks, in the order one publishes the next:
 3. **`article`**: the page of each article. Its verification footer must repeat the code,
    the date and the edition, and the body cannot be empty.
 4. **`edition`**: the PDF of each edition some article cited, once per edition. The
-   identifier codes in the PDF are the independent check.
+   identifier codes in the PDF are the independent check. Only the ones in an article's footer count:
+   an article may cite the code of another.
 
 The verdict is only `ok` if three things match the PDF:
 - the sum of the totals the search announced per entity;
@@ -61,7 +62,9 @@ One request every 6 s still got 429s on both days collected: 17/12/2026 (row "Pa
 by the [readings of the pace in Redis](../examples/pace_amupe_2026-12-18.md). In the same readings the
 floor learned from the 429s is gone one hour later, with the run still going: `record_ok` renewed it
 only when the value changed. Now every answer renews it, and the least interval for this site is 10 s.
-A whole day at 10 s: not verified yet.
+A whole weekday at 10 s: 18/12/2026
+again, on [GitHub Actions](https://github.com/Pauloh7/scraping-fleet/actions/runs/51057760258) on
+22/12/2026, `ok` with 606 of 606 in 135 minutes.
 
 ## Collected every day
 
@@ -103,3 +106,10 @@ verdict, the times and the row counts of the database are in
 [`examples/verdict_amupe_2026-12-18.json`](../examples/verdict_amupe_2026-12-18.json). The first
 collection on GitHub Actions was [started by hand](https://github.com/Pauloh7/scraping-fleet/actions/runs/50882971890)
 on the same day: 20/12 and 19/12/2026, a Sunday and a Saturday, both `confirmed_empty`, in 65 minutes.
+
+The gazette of 21/12/2026 first ended [`suspect`](https://github.com/Pauloh7/scraping-fleet/actions/runs/51057760258), and the fault
+was in the PDF reader. From page 100 of edition 4248 on, the text comes out with a null byte along with
+each letter, so 150 codes were not seen; and 3 codes that articles cite from other editions were taken
+as articles. With both fixed, that edition gives 444 codes, and with the 2 of the day's other one, the
+446 announced. The rule gives the same codes as before on the whole editions 4246 (562) and 4247 (601)
+([counts](../examples/pdf_codes_2026-12-22.json)).

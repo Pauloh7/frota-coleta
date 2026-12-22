@@ -41,7 +41,9 @@ RE_PAGINATION = re.compile(r"^Página (\d+) de (\d+)$")
 RE_CODE = re.compile(r"^[0-9A-F]{8}$")
 RE_ARTICLE_LINK = re.compile(r"^/(?P<assoc>[a-z0-9-]+)/materia/(?P<code>[0-9A-F]{8})$")
 RE_DATE = re.compile(r"^(\d{2})/(\d{2})/(\d{4})$")
-RE_PDF_CODE = re.compile(r"C[óo]digo Identificador:\s*([0-9A-F]{8})")
+# The footer of an article. The label alone is not enough: an article may cite the code of another one,
+# from another edition (3 did in edition 4248, 21/12/2026).
+RE_PDF_CODE = re.compile(r"Publicado por:\s*\n[^\n]*\nC[óo]digo Identificador:\s*([0-9A-F]{8})")
 RE_PDF_EDITION = re.compile(r"Nº\s*(\d+)([a-z]?)\b")
 # Edition labels seen in the search (20/12/2026): "4246" and "4246a extraordinária".
 RE_EDITION = re.compile(r"^(\d+)(?:([a-z]) extraordinária)?$")
@@ -277,7 +279,8 @@ def read_edition(pdf: bytes, number: str) -> list[str]:
     from pypdf import PdfReader  # imported here: only the workers that read PDFs need it
 
     reader = PdfReader(io.BytesIO(pdf))
-    pages = [p.extract_text() or "" for p in reader.pages]
+    # From page 100 of edition 4248 (21/12/2026) on, pypdf gives a null byte along with each letter.
+    pages = [(p.extract_text() or "").replace("\0", "") for p in reader.pages]
     if not pages or not pages[0]:
         raise UnknownStructure(f"edition {number}: PDF without text on the first page")
     header = pages[0].split("\n", 1)[0]
