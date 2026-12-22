@@ -2,12 +2,13 @@
 
 # Testes
 
-`pytest -n 5`: 350 testes, que levam cerca de 45 s (22/12/2026). Usam um Redis em memória, e os de
+`pytest -n 5`: 352 testes, que levam cerca de 45 s (22/12/2026). Usam um Redis em memória, e os de
 navegador precisam de `playwright install --only-shell chromium`.
 Com `TEST_REDIS_URL`, os de fila e os de ponta a ponta rodam contra um servidor de verdade,
 cujo banco é **apagado** antes de cada teste. O [CI](../../.github/workflows/ci.yml) faz os dois, e
 também sobe a frota no compose com falhas ligadas e num cluster kind com KEDA, e exige
-veredito `ok` nos dois. O CI também confere os tipos do pacote com mypy e testa as regras de alerta
+veredito `ok` nos dois. Ele para se os testes cobrirem menos de 88% do pacote (91% em
+22/12/2026, linhas e desvios; os comandos do `cli.py` são os menos cobertos, com 56%). O CI também confere os tipos do pacote com mypy e testa as regras de alerta
 com `promtool test rules` ([`infra/alerts_test.yml`](../../infra/alerts_test.yml)): cada regra dispara
 quando deve e fica quieta logo antes.
 
@@ -17,6 +18,8 @@ quando deve e fica quieta logo antes.
   link quebrado; totais que se contradizem; frase de "nenhum aviso" e formulário de
   bloqueio soltos numa página com resultados; cada campo do detalhe vazio e ausente;
   valor e data fora do formato. Nenhuma mutação sai como página lida com menos avisos.
+- **Cliente HTTP** ([`tests/test_fetcher.py`](../../tests/test_fetcher.py)): um worker com 25 tarefas ao
+  mesmo tempo tem 25 conexões, e não as 10 que o curl_cffi abre por padrão.
 - **Fila e ritmo** ([`tests/test_queue.py`](../../tests/test_queue.py)): não publicar a mesma
   URL duas vezes; tarefa reagendada só volta depois da espera; tarefa de worker morto
   volta para outro; reserva renovada não, e renovar nunca toma a tarefa de volta; workers

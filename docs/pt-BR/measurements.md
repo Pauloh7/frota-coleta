@@ -67,3 +67,39 @@ Grafana das 17:20:00 às 17:23:22 (horário de Brasília).
   então nenhum foi pedido duas vezes.
 
 Os dois vereditos: [`examples/requeue_dead_2026-12-21.json`](../../examples/requeue_dead_2026-12-21.json).
+
+## Mais workers, 22/12/2026
+
+![Requisições por segundo com 1, 2, 4 e 8 workers: com 32 sites vai de 106 a 257 com 32 vagas por worker e de 35 a 91 com 8; com um site fica em 19.](../img/scale.pt-BR.svg)
+
+Só o site-alvo recebeu pedidos, nunca um site real. O [`scripts/scale.py`](../../scripts/scale.py) o sobe com 32
+nomes, então a frota mantém 32 ritmos de no máximo 20 requisições por segundo cada, e toda resposta leva
+200 ms. Uma vaga é uma das tarefas que o worker faz ao mesmo tempo (`FLEET_CONCURRENCY`). Windows 11, Ryzen 5
+3600 (6 núcleos), Docker Desktop, tudo nessa máquina só. Cada número é a mediana de 3 repetições, e a rodada só
+vale se o veredito de todos os sites for `ok`. Todas as rodadas:
+[`examples/scale_2026-12-22.json`](../../examples/scale_2026-12-22.json).
+
+| Workers | 32 sites, 8 vagas | 32 sites, 32 vagas | 1 site, 8 vagas |
+|---:|---:|---:|---:|
+| 1 | 35,0 | 105,6 | 19,1 |
+| 2 | 66,2 | 157,8 | |
+| 4 | 77,6 | 191,7 | |
+| 8 | 90,6 | 257,1 | 19,2 |
+
+- **Um site não fica mais rápido com mais workers.** 8 workers fizeram as mesmas 19 requisições por segundo
+  que 1: o limite de 20 é do site.
+- **Vários sites ficam, mas não na mesma proporção.** De 1 para 8 workers: 2,6 vezes com 8 vagas, 2,4 com 32.
+- **O que segura é a espera pela vez.** As vagas passaram de 4% a 9% do tempo nisso com 1 worker e 8 vagas, e
+  de 62% a 65% com 8 workers. Os 20 avisos de uma listagem entram juntos na fila, então várias vagas pegam
+  tarefas do mesmo site e esperam umas pelas outras. O Redis usou no máximo 0,67 de um núcleo, e os 8 workers
+  juntos, 4,7 núcleos das 12 threads.
+- **O teste achou um defeito.** Com 32 vagas, 1 worker parava em 48 requisições por segundo: o cliente HTTP abria
+  no máximo 10 conexões, qualquer que fosse o `FLEET_CONCURRENCY`. Com uma conexão por vaga ele faz 106. As
+  rodadas de antes da correção estão no mesmo arquivo, com `"connections": 10`.
+
+As rodadas duram de 6 a 38 s. Com 32 vagas e 8 workers as três repetições variam mais: 237, 257 e 315.
+
+```
+docker compose -f infra/scale.yml build
+python scripts/scale.py --workers 1 2 4 8 --slots 32 --notices 20
+```

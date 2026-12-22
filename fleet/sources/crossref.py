@@ -134,7 +134,7 @@ class CrossrefSource:
     def headers(self) -> dict[str, str]:
         """An API is asked as the program it is: not as a browser, which is what the fetcher looks like."""
         contact = os.environ.get("FLEET_CONTACT")
-        agent = "fleet/0.2 (Crossref client" + (f"; mailto:{contact})" if contact else ")")
+        agent = "fleet/1.0 (Crossref client" + (f"; mailto:{contact})" if contact else ")")
         return {"User-Agent": agent, "Accept": "application/json"}
 
     @staticmethod

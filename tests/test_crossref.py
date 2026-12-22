@@ -141,7 +141,7 @@ async def test_the_api_is_asked_as_a_program_not_as_a_browser(monkeypatch):
     await fetcher.close()
     assert response.status == 200, response.network_error
     assert "sec-ch-ua" not in seen  # no browser's client hints either
-    assert seen["user-agent"] == "fleet/0.2 (Crossref client; mailto:someone@example.org)"
+    assert seen["user-agent"] == "fleet/1.0 (Crossref client; mailto:someone@example.org)"
     assert "mailto=someone%40example.org" in page_url("https://x", "10.1590", "2026-12-17", "*", facet=True)
 
 

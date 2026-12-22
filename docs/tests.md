@@ -2,12 +2,13 @@
 
 # Tests
 
-`pytest -n 5`: 350 tests, about 45 s (22/12/2026). They use an in-memory Redis, and the ones with a
+`pytest -n 5`: 352 tests, about 45 s (22/12/2026). They use an in-memory Redis, and the ones with a
 browser need `playwright install --only-shell chromium`. With
 `TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
 **erased** before each test. [CI](../.github/workflows/ci.yml) does both, and also starts the
 fleet on compose with faults switched on and on a kind cluster with KEDA, and requires an
-`ok` verdict in both. CI also type-checks the package with mypy and tests the alert rules with
+`ok` verdict in both. It stops if the tests cover less than 88% of the package (91% on 22/12/2026, lines and
+branches; the commands in `cli.py` are the least covered, at 56%). CI also type-checks the package with mypy and tests the alert rules with
 `promtool test rules` ([`infra/alerts_test.yml`](../infra/alerts_test.yml)): each rule fires when it
 should and stays quiet just before.
 
@@ -17,6 +18,8 @@ should and stays quiet just before.
   broken link; totals that contradict each other; a loose "no notices" phrase and block
   form on a page with results; each detail field empty and missing; amount and date out of
   format. No mutation comes out as a page read with fewer notices.
+- **HTTP client** ([`tests/test_fetcher.py`](../tests/test_fetcher.py)): a worker with 25 tasks at the
+  same time has 25 connections, not the 10 that curl_cffi opens by default.
 - **Queue and pacing** ([`tests/test_queue.py`](../tests/test_queue.py)): the same URL is not
   published twice; a rescheduled task only comes back after its wait; a dead worker's task
   goes to another; a renewed claim does not, and renewing never steals a task back;
