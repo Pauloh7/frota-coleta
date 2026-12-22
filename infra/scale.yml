@@ -1,0 +1,31 @@
+# The fleet and 32 sites for scripts/scale.py, apart from docker-compose.yml and its data.
+name: fleet-scale
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:6390:6379"]
+
+  # One server under 32 names: the fleet keeps a pace for each name, as it does for 32 sites.
+  # Four processes, so that it is not what limits the measure.
+  target:
+    build: { context: .. }
+    command: ["python", "-m", "uvicorn", "target_site.app:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "4", "--log-level", "warning"]
+    environment:
+      TARGET_COUNT: "${TARGET_COUNT:-40}"
+      TARGET_FAULTS: '{"latency_ms": 200}'
+    networks:
+      default:
+        aliases: [site01, site02, site03, site04, site05, site06, site07, site08, site09, site10, site11, site12, site13, site14, site15, site16, site17, site18, site19, site20, site21, site22, site23, site24, site25, site26, site27, site28, site29, site30, site31, site32]
+
+  worker:
+    build: { context: .. }
+    depends_on: [redis]
+    environment:
+      FLEET_REDIS_URL: redis://redis:6379/0
+      FLEET_CONCURRENCY: "${SLOTS:-8}"
+      FLEET_METRICS_PORT: "9100"
+      FLEET_DOMAIN_INTERVAL_MS: "50"
+    deploy:
+      replicas: ${WORKERS:-1}

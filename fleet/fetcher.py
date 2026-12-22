@@ -56,8 +56,16 @@ async def report_proxy(pool: ProxyPool, proxy: Proxy, response: Response) -> Res
 
 
 class HttpFetcher:
-    def __init__(self, timeout_s: float = 20.0, impersonate: str = "chrome", proxies: ProxyPool | None = None):
+    def __init__(
+        self,
+        timeout_s: float = 20.0,
+        impersonate: str = "chrome",
+        proxies: ProxyPool | None = None,
+        connections: int = 10,
+    ):
         self.timeout_s = timeout_s
+        # curl_cffi opens 10 at most unless told otherwise, and the other requests wait without a word.
+        self.connections = connections
         self.impersonate = impersonate
         self.proxies = proxies
         # One session per way out, so cookies given to one address never show up at another.
@@ -73,6 +81,7 @@ class HttpFetcher:
             self.sessions[name] = AsyncSession(
                 impersonate=None if plain else self.impersonate,
                 timeout=self.timeout_s,
+                max_clients=self.connections,
                 proxy=proxy.url if proxy else None,
             )
         return self.sessions[name]

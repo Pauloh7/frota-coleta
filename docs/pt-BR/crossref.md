@@ -27,7 +27,7 @@ Aqui não há páginas para interpretar, mas a pergunta é a mesma: a caminhada 
 - **1.000 obras por página**, o máximo que a API dá. Uma página curta ou vazia encerra o dia: em
   21/12/2026, a página depois de uma curta veio vazia e sem `next-cursor`.
 - **Pedido como o programa que é.** Para sites, o fetcher se parece com o Chrome. A API é pedida com
-  curl puro, `User-Agent: fleet/0.2 (Crossref client)` e sem as client hints de navegador
+  curl puro, `User-Agent: fleet/1.0 (Crossref client)` e sem as client hints de navegador
   (`test_the_api_is_asked_as_a_program_not_as_a_browser`).
 
 ## O que é conferido

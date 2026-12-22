@@ -66,3 +66,39 @@ Grafana dashboard from 17:20:00 to 17:23:22 (Brasília time).
   none was asked for twice.
 
 Both verdicts: [`examples/requeue_dead_2026-12-21.json`](../examples/requeue_dead_2026-12-21.json).
+
+## More workers, 22/12/2026
+
+![Requests per second with 1, 2, 4 and 8 workers: with 32 sites it goes from 106 to 257 with 32 slots per worker and from 35 to 91 with 8; with one site it stays at 19.](img/scale.svg)
+
+Only the target site was asked, never a real one. [`scripts/scale.py`](../scripts/scale.py) starts it under 32
+names, so the fleet keeps 32 paces of at most 20 requests per second each, and every answer takes 200 ms. A
+slot is one of the tasks a worker does at the same time (`FLEET_CONCURRENCY`). Windows 11, Ryzen 5 3600 (6
+cores), Docker Desktop, everything on that one machine. Each number is the median of 3 repetitions, and a
+round only counts if the verdict of every site is `ok`. All rounds:
+[`examples/scale_2026-12-22.json`](../examples/scale_2026-12-22.json).
+
+| Workers | 32 sites, 8 slots | 32 sites, 32 slots | 1 site, 8 slots |
+|---:|---:|---:|---:|
+| 1 | 35.0 | 105.6 | 19.1 |
+| 2 | 66.2 | 157.8 | |
+| 4 | 77.6 | 191.7 | |
+| 8 | 90.6 | 257.1 | 19.2 |
+
+- **One site does not get faster with more workers.** 8 workers made the same 19 requests per second as 1:
+  the limit of 20 belongs to the site.
+- **Many sites do, but not in proportion.** From 1 to 8 workers: 2.6 times with 8 slots, 2.4 with 32.
+- **What holds it back is waiting for a turn.** The slots spent 4% to 9% of their time on that with 1 worker and 8
+  slots, and 62% to 65% with 8 workers. The 20 notices of a listing enter the queue together, so
+  several slots take tasks of the same site and wait for each other. Redis used at most 0.67 of a core, and
+  the 8 workers together 4.7 cores of the 12 threads.
+- **The test found a bug.** With 32 slots, 1 worker stopped at 48 requests per second: the HTTP client opened
+  at most 10 connections, whatever `FLEET_CONCURRENCY` said. With one connection per slot it makes 106. The
+  rounds before the fix are in the same file, with `"connections": 10`.
+
+Rounds last from 6 to 38 s. With 32 slots and 8 workers the three repetitions vary the most: 237, 257 and 315.
+
+```
+docker compose -f infra/scale.yml build
+python scripts/scale.py --workers 1 2 4 8 --slots 32 --notices 20
+```

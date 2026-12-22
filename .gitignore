@@ -8,3 +8,4 @@ __pycache__/
 # The data branch, checked out by scripts/data_branch.sh
 /data/
 site/
+.coverage*

@@ -5,6 +5,8 @@
 
 **English** · [Português](README.pt-BR.md)
 
+**[See the results of each day](https://pauloh7.github.io/scraping-fleet/)**, the bad ones included.
+
 **Distributed scraping that proves it got everything.** Workers share a queue and one pace per
 site. Every run ends with a verdict, and it is only `ok` when independent counts agree.
 
@@ -65,7 +67,7 @@ type of work is a group, and the count the API gives per type must equal what th
   with a browser by the listings left.
 - **History in MySQL**: every version of each item, and only the missing days are collected.
 - **Metrics and alerts** in Prometheus and Grafana, with each alert rule tested; **a trace per task**
-  (OpenTelemetry, in Jaeger); 350 tests, some on real Redis, MySQL and Chromium, and mypy, in
+  (OpenTelemetry, in Jaeger); 352 tests, some on real Redis, MySQL and Chromium, and mypy, in
   [CI](.github/workflows/ci.yml).
 
 ![Grafana during a run: about 40 requests per second, the queue rising to 4,000 tasks and falling to zero, and the pages that came blocked or incomplete.](docs/img/grafana.png)
@@ -74,6 +76,12 @@ This is a run of 6,000 notices on the test site, with 5% of errors, 20% of the l
 and 3% of the pages blocked on purpose. One listing came truncated in all of its 5 attempts, and the
 verdict said so: `incomplete`, 5,980 of 6,000. Sending only that task back turned it into `ok`, with
 6,000 of 6,000 ([both verdicts](examples/requeue_dead_2026-12-21.json)).
+
+With more workers it collects more sites at the same time, and never pushes one site harder: with one
+site, 8 workers make the same 19 requests per second as 1
+([how it was measured, and what limits it](docs/measurements.md#more-workers-22122026)).
+
+![Requests per second with 1, 2, 4 and 8 workers: with 32 sites it goes from 106 to 257 with 32 slots per worker and from 35 to 91 with 8; with one site it stays at 19.](docs/img/scale.svg)
 
 ## Try it
 
@@ -105,6 +113,7 @@ The database, the faults and Kubernetes are in [Running it](docs/running.md).
 | [A listing that needs a browser](docs/ncevp.md) | the North Carolina portal, what the browser may do, attachments, and proxies |
 | [A JSON API, walked by cursor](docs/crossref.md) | Crossref: one chain per day, the facet as the count, the API's rules |
 | [Running it](docs/running.md) | the two images, compose, alerts and traces, database, Kubernetes with KEDA |
+| [Technical decisions](docs/decisions.md) | why Redis Streams, why no Scrapy, why one pace per site, what each choice costs, and what would change with 100 times the volume |
 | [Measurements](docs/measurements.md) | the numbers of each run, and how they were taken |
 | [Tests](docs/tests.md) | what each file proves |
 | [Known limitations](docs/limitations.md) | what it does not do |

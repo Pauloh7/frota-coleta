@@ -27,7 +27,7 @@ Here there are no pages to parse, but the question is the same: did the walk bri
 - **1,000 works a page**, the most the API gives. A short page or an empty one ends the day: on
   21/12/2026 the page after a short one came empty and without `next-cursor`.
 - **Asked as the program it is.** The fetcher looks like Chrome to websites. An API is asked with plain
-  curl, `User-Agent: fleet/0.2 (Crossref client)` and no browser client hints
+  curl, `User-Agent: fleet/1.0 (Crossref client)` and no browser client hints
   (`test_the_api_is_asked_as_a_program_not_as_a_browser`).
 
 ## What is checked

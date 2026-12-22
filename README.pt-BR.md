@@ -5,6 +5,8 @@
 
 [English](README.md) · **Português**
 
+**[Veja os resultados de cada dia](https://pauloh7.github.io/scraping-fleet/pt.html)**, inclusive os ruins.
+
 **Coleta distribuída que prova que pegou tudo.** Os workers dividem uma fila e um só ritmo por site.
 Cada execução termina com um veredito, que só diz `ok` quando contagens independentes batem.
 
@@ -67,7 +69,7 @@ caminhada trouxe.
   a 2 com navegador pelas listagens que faltam.
 - **Histórico em MySQL**: todas as versões de cada item, e só os dias que faltam são coletados.
 - **Métricas e alertas** no Prometheus e no Grafana, cada regra de alerta com teste; **um trace por
-  tarefa** (OpenTelemetry, no Jaeger); 350 testes, parte deles com Redis, MySQL e Chromium de verdade,
+  tarefa** (OpenTelemetry, no Jaeger); 352 testes, parte deles com Redis, MySQL e Chromium de verdade,
   e mypy, no [CI](.github/workflows/ci.yml).
 
 ![Grafana durante uma execução: cerca de 40 pedidos por segundo, a fila subindo a 4.000 tarefas e caindo a zero, e as páginas que vieram bloqueadas ou incompletas.](docs/img/grafana.png)
@@ -76,6 +78,12 @@ caminhada trouxe.
 das páginas bloqueadas de propósito. Uma listagem veio truncada nas 5 tentativas, e o veredito acusou:
 `incomplete`, 5.980 de 6.000. Mandar só essa tarefa de volta levou a `ok`, com 6.000 de 6.000
 ([os dois vereditos](examples/requeue_dead_2026-12-21.json)).
+
+Com mais workers ela coleta mais sites ao mesmo tempo, e nunca pressiona mais um site: com um site só, 8
+workers fazem as mesmas 19 requisições por segundo que 1
+([como foi medido, e o que limita](docs/pt-BR/measurements.md#mais-workers-22122026)).
+
+![Requisições por segundo com 1, 2, 4 e 8 workers: com 32 sites vai de 106 a 257 com 32 vagas por worker e de 35 a 91 com 8; com um site fica em 19.](docs/img/scale.pt-BR.svg)
 
 ## Experimentar
 
@@ -107,6 +115,7 @@ O banco, as falhas e o Kubernetes estão em [Rodar](docs/pt-BR/running.md).
 | [Uma listagem que precisa de navegador](docs/pt-BR/ncevp.md) | o portal da Carolina do Norte, o que o navegador pode fazer, os anexos e os proxies |
 | [Uma API JSON, percorrida por cursor](docs/pt-BR/crossref.md) | Crossref: uma cadeia por dia, a faceta como contagem, as regras da API |
 | [Rodar](docs/pt-BR/running.md) | as duas imagens, compose, alertas e traces, banco de dados, Kubernetes com KEDA |
+| [Decisões técnicas](docs/pt-BR/decisions.md) | por que Redis Streams, por que sem Scrapy, por que um ritmo por site, quanto cada escolha custa e o que mudaria com 100 vezes o volume |
 | [Medições](docs/pt-BR/measurements.md) | os números de cada execução e como foram tirados |
 | [Testes](docs/pt-BR/tests.md) | o que cada arquivo prova |
 | [Limitações conhecidas](docs/pt-BR/limitations.md) | o que ele não faz |

@@ -44,7 +44,7 @@ jobs:
           docker run --rm -v "$PWD/infra:/infra" -w /infra --entrypoint promtool prom/prometheus:v3.17.0 check rules alerts.yml
           docker run --rm -v "$PWD/infra:/infra" -w /infra --entrypoint promtool prom/prometheus:v3.17.0 test rules alerts_test.yml
       - name: Tests with in-memory Redis
-        run: pytest -n auto
+        run: pytest -n auto --cov --cov-report=term --cov-fail-under=88
       # The Lua scripts and the stream commands, against the server the fleet really uses.
       # Without -n: the tests share one database, erased before each of them.
       - name: Tests with a real Redis
