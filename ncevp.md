@@ -1,32 +1,30 @@
-Changes from run `20261222T163339Z-1fa9` to `20261222T205327Z-eff1`, both `ok`.
+Changes from run `20261222T205327Z-eff1` to `20261223T193003Z-5ec0`, both `ok`.
 
-### Opened (6)
+### Opened (10)
 
-- 68-27582-PQB-RB2 · East Carolina University · UNC - SYSTEM OFFICE · 2027-01-05T15:00:00
-- 68-29614-CB · NC Central University · UNC - SYSTEM OFFICE · 2027-01-28T14:00:00
-- 68-31546-CB · UNC-Pembroke · UNC - SYSTEM OFFICE · 2027-01-28T13:30:00
-- 274-5230-2026-Pumps and Motors · ON-CALL PUMP AND MOTOR REPAIR SERVICES · CITY OF RALEIGH · 2027-02-03T13:00:00
-- 61-RFP25012 · Supplemental Off-Duty Law Enforcement Officer Staffing and Schedule · NORTH CAROLINA CENTRAL UNIVERSITY · 2027-01-20T14:00:00
-- 377-IFB 2027-012 · IFB 2027-012 Manhole Lid and Ring Replacement · COUNTY OF UNION · 2027-01-21T13:00:00
+- 311-26-27-13A · Watersports Programming and Operations North Recreational Complex-"Re-Advertisement" · CITY OF GREENVILLE · 2027-01-15T14:00:00
+- 487-DL-DSS002006 · Behavioral Health Strategic Plan Public Awareness Campaign · COUNTY OF MECKLENBURG · 2027-01-25T17:00:00
+- Doc2523022394 · 10-IFB-2523022394-YB-North Carolina Seafood Pavilion Exhibit Rental Structure and Furniture · DEPARTMENT OF AGRICULTURE · 2027-01-14T14:00:00
+- 274-ES-FO-FY27-HESHOPCONCRETEREPLACEMENT · Fire Service – Heavy Duty Mechanic Shop Like-for-Like Concrete Pavement · CITY OF RALEIGH · 2027-01-20T15:00:00
+- 73-RFP-00784 · Campaign Performance and Furure Readiness Assessment · WESTERN CAROLINA UNIVERSITY · 2027-01-19T14:00:00
+- 269-2027-044 · Kuykendall Road Improvements · CITY OF CHARLOTTE · 2027-01-20T13:00:00
+- 274-SM-2022-0004 · Holden Street Drainage Improvements Project · CITY OF RALEIGH · 2027-02-04T14:00:00
+- 274-SM-2024-0003 · Drainage Assistance Program Project ‒ Brookside · CITY OF RALEIGH · 2027-02-04T15:00:00
+- 69-LK261201 · General Masonry & Repairs-27 · UNC - GREENSBORO · 2027-01-20T14:00:00
+- 377-IFB 2027-019 · IFB 2027-019 Potable Water Service Parts · COUNTY OF UNION · 2027-01-20T13:00:00
 
-### No longer open (7)
+### No longer open (5)
 
-- Doc2497262587 · Calsoft T-60 (Spectradet T-60) · DEPARTMENT OF ADULT CORRECTION · 2026-12-22T14:00:00
-- Doc2502471147 · 52-RFP-2502471144-PJW - DAC Correction Officer Recruitment Advertising · DEPARTMENT OF ADULT CORRECTION · 2026-12-22T14:00:00
-- 68-27409-PQ · UNC Charlotte · UNC - SYSTEM OFFICE · 2026-12-22T12:00:00
-- 57-IFB 57-630 · Interior Fiber-Optic Network Refresh · ELIZABETH CITY STATE UNIVERSITY · 2026-12-22T14:00:00
-- SCO-26-30887-01A · North Carolina Department of Administration · STATE OF NC - CONSTRUCTION OFFICE · 2026-12-22T15:00:00
-- Doc2505210328 · Private Road and Bridge (PRB) Program Road and Small Pipe IDIQ · DEPARTMENT OF PUBLIC SAFETY · 2026-12-22T14:00:00
-- Doc2369815290 · 50-2627012 Musical Instruments and Related Accessories IFB Sourcing Event · STATE OF NC - COMMUNITY COLLEGES SYSTEMS OFFICE · 2026-12-22T14:00:00
+- Doc2485739426 · 19-RFP-2485739412-RMT Pamlico County Mitigation Reconstruction · DEPARTMENT OF PUBLIC SAFETY · 2026-12-23T14:00:00
+- 64-832 · Printing, Reprographic & Stationery Services · UNC - ASHEVILLE · 2026-12-22T17:00:00
+- 269-2027-063 · Digital Engagement and Communications Platform · CITY OF CHARLOTTE · 2026-12-22T17:00:00
+- Doc2480670276 · 19-IFB-2284429696-BJL State Emergency Operation Center Augmentation and Evaluation Rebid · DEPARTMENT OF PUBLIC SAFETY · 2026-12-23T14:00:00
+- 298-FY27-WTR-RFQ-LCRIGuidance · Request for Qualifications for EPA’s Lead and Copper Rule Improvements (LCRI) Guidance · CITY OF ASHEVILLE · 2026-12-22T16:00:00
 
-### Changed (9)
+### Changed (5)
 
-- Doc2440747988 · IT Sourcing Event DEQ AI Permitting Pilot · DEPARTMENT OF ENVIRONMENTAL QUALITY · 2027-01-05T14:00:00: attachments
-- Doc2448594084 · 10-IFB- 2448594084-YB-Trash and Septic Services for State Farm Market · DEPARTMENT OF AGRICULTURE · 2027-01-05T14:00:00: attachments
-- 274-2026-Manhole Level Sensors · Manhole Level Sensors · CITY OF RALEIGH · 2027-01-07T13:00:00: attachments
-- 274-SM-2022-0040 · Residential Structure Demolition at 5208 and 5209 Sweet Briar · CITY OF RALEIGH · 2027-01-14T16:00:00: attachments
-- 72-PJTH27035 · Official Apparel Provider for University Athletics · UNC - WILMINGTON · 2027-01-05T14:00:00: attachments
-- 274-OCPCES · Master Services Agreement (MSA) for On-Call Professional Engineering Services · CITY OF RALEIGH · 2027-01-29T17:00:00: attachments, opens_at
-- 68-32169-DS · UNC Wilmington · UNC - SYSTEM OFFICE · 2027-01-14T15:00:00: attachments, opens_at
-- 68-32168-DS · UNC Wilmington · UNC - SYSTEM OFFICE · 2027-01-14T15:00:00: attachments, opens_at
-- 298-FY27-WTR-RFQ-LCRIGuidance · Request for Qualifications for EPA’s Lead and Copper Rule Improvements (LCRI) Guidance · CITY OF ASHEVILLE · 2026-12-22T16:00:00: status
+- 298-IBR-2146-27 · Wildland Personal Protective Equipment · CITY OF ASHEVILLE · 2027-01-11T15:00:00: attachments, opens_at
+- 1012-27-112 · Regional Technology Workgroup Convening and Transit Fare Integration Framework · GOTRIANGLE · 2026-12-30T14:00:00: attachments
+- 311-26-27-14 · The Provision of Water Sports at Wildwood Park · CITY OF GREENVILLE · 2027-01-06T14:00:00: attachments
+- Doc2517223868 · 30-270170-EIPD Vehicle Conversion and Driving Modification - 2026-2027 Toyota Sienna Limited · DEPARTMENT OF HEALTH AND HUMAN SERVICES - DHHS · 2027-01-06T14:00:00: attachments
+- 298-FY27-PR-REBID-RichmondHillRecovery · REBID: Richmond Hill Recovery Trail Re-Construction · CITY OF ASHEVILLE · 2027-01-13T15:00:00: attachments
