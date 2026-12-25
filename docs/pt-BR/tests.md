@@ -25,6 +25,10 @@ quando deve e fica quieta logo antes.
   pedidos que receberia se o rótulo fosse conhecido desde o início. Página ainda recusada segue morta; bloqueio e 404
   não guardam página; o limite por execução vale; tarefa reenfileirada no meio não é tocada; as páginas ficam fora do
   arquivo que pode ser publicado.
+- **Páginas recusadas como casos** ([`tests/test_cases.py`](../../tests/test_cases.py)): as páginas do diário recusadas por um
+  leitor que não conhece o rótulo são salvas, aceitas quando ele é corrigido e recusadas de novo se a correção é desfeita.
+  Campo lido diferente é percebido; recusa e leitura vazia nunca são aceitas; salvar de novo mantém o que foi editado à
+  mão. Os casos em `cases/` e `tests/data/cases/` também são conferidos aqui; o repositório ainda não tem nenhum.
 - **Fila e ritmo** ([`tests/test_queue.py`](../../tests/test_queue.py)): não publicar a mesma
   URL duas vezes; tarefa reagendada só volta depois da espera; tarefa de worker morto
   volta para outro; reserva renovada não, e renovar nunca toma a tarefa de volta; workers
