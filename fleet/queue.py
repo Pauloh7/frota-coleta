@@ -25,6 +25,7 @@ without it never gets a page that needs it.
                            can repeat without breaking the count if two copies of the same
                            task finish.
   - `fleet:run:{id}:dead`  task → reason and the task itself, for the ones we gave up on
+  - `fleet:run:{id}:pages` task → the page its reader refused (kept.py). `kept_bytes`, in `meta`, is their size
 """
 
 from __future__ import annotations
@@ -54,6 +55,7 @@ RUN_KEYS = (
     "seen",
     "open",
     "dead",
+    "pages",
     "meta",
     "groups",
     "announced",
@@ -185,6 +187,45 @@ return 1
 """
 )
 
+# KEYS: pages, meta. ARGV: task key, page, most bytes the run may keep.
+KEEP_PAGE_LUA = """
+local before = redis.call('HSTRLEN', KEYS[1], ARGV[1])
+local added = string.len(ARGV[2]) - before
+local total = tonumber(redis.call('HGET', KEYS[2], 'kept_bytes') or '0') + added
+if total > tonumber(ARGV[3]) then return 0 end
+redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])
+redis.call('HINCRBY', KEYS[2], 'kept_bytes', added)
+return 1
+"""
+
+DROP_PAGE_LUA = """
+local function drop(pages, meta, key)
+  local size = redis.call('HSTRLEN', pages, key)
+  if size == 0 then return end
+  redis.call('HDEL', pages, key)
+  redis.call('HINCRBY', meta, 'kept_bytes', -size)
+end
+"""
+
+# KEYS: pages, meta. ARGV: task key.
+DONE_PAGE_LUA = DROP_PAGE_LUA + "drop(KEYS[1], KEYS[2], ARGV[1])"
+
+# KEYS: dead, pages, meta. ARGV: task key, its record as it was read, the new record or "" for none.
+# If somebody else changed the record meanwhile (it was requeued, and maybe died again), theirs stays.
+SETTLE_LUA = (
+    DROP_PAGE_LUA
+    + """
+if redis.call('HGET', KEYS[1], ARGV[1]) ~= ARGV[2] then return 0 end
+if ARGV[3] ~= '' then
+  redis.call('HSET', KEYS[1], ARGV[1], ARGV[3])
+else
+  redis.call('HDEL', KEYS[1], ARGV[1])
+  drop(KEYS[2], KEYS[3], ARGV[1])
+end
+return 1
+"""
+)
+
 # KEYS: runs, open, then every key of the run. ARGV: run.
 PURGE_LUA = """
 if redis.call('SCARD', KEYS[2]) > 0 then return 0 end
@@ -232,6 +273,10 @@ def failure_class(reason: str) -> str:
     return reason.split(":", 1)[0].split(" (", 1)[0]
 
 
+def _record_text(record: dict[str, Any]) -> str:
+    return json.dumps(record, ensure_ascii=False)
+
+
 class Queue:
     def __init__(
         self, redis: Redis, claim_timeout_ms: int = 30_000, lanes: tuple[str, ...] = LANES, site_gap_ms: int = 0
@@ -254,6 +299,9 @@ class Queue:
         self._renew = redis.register_script(RENEW_LUA)
         self._hand_back = redis.register_script(HAND_BACK_LUA)
         self._requeue = redis.register_script(REQUEUE_LUA)
+        self._keep_page = redis.register_script(KEEP_PAGE_LUA)
+        self._done_page = redis.register_script(DONE_PAGE_LUA)
+        self._settle = redis.register_script(SETTLE_LUA)
         self._purge = redis.register_script(PURGE_LUA)
 
     async def setup(self) -> None:
@@ -332,6 +380,8 @@ class Queue:
     async def done(self, claim: Claim) -> None:
         t = claim.task
         async with self.r.pipeline(transaction=True) as p:
+            # A page kept when the task died before being requeued is of no use any more.
+            await self._done_page(keys=[run_key(t.run, "pages"), run_key(t.run, "meta")], args=[t.key()], client=p)
             p.srem(run_key(t.run, "open"), t.key())
             p.xack(claim.stream, GROUP, claim.message_id)
             p.xdel(claim.stream, claim.message_id)
@@ -357,7 +407,7 @@ class Queue:
             "task": t.model_dump(),  # what requeue_dead publishes again
         }
         async with self.r.pipeline(transaction=True) as p:
-            p.hset(run_key(t.run, "dead"), t.key(), json.dumps(record, ensure_ascii=False))
+            p.hset(run_key(t.run, "dead"), t.key(), _record_text(record))
             p.srem(run_key(t.run, "open"), t.key())
             p.xack(claim.stream, GROUP, claim.message_id)
             p.xdel(claim.stream, claim.message_id)
@@ -409,6 +459,29 @@ class Queue:
         if count:
             await self.r.zadd(RUNS, {run: time.time()})
         return count
+
+    async def keep_page(self, task: Task, page: str, max_bytes: int) -> bool:
+        """Keeps the page a task is about to die with (kept.py). False if the run has no room left for it."""
+        keys = [run_key(task.run, "pages"), run_key(task.run, "meta")]
+        return bool(await self._keep_page(keys=keys, args=[task.key(), page, max_bytes]))
+
+    async def kept_page(self, run: str, key: str) -> str | None:
+        return await self.r.hget(run_key(run, "pages"), key)
+
+    async def revive(self, run: str, key: str, record: dict[str, Any]) -> bool:
+        """Takes out of the dead a task whose kept page was read. `record` is what `dead` gave."""
+        if not await self._settle_dead(run, key, record, ""):
+            return False
+        await self.r.zadd(RUNS, {run: time.time()})
+        return True
+
+    async def still_dead(self, run: str, key: str, record: dict[str, Any], reason: str) -> bool:
+        """The kept page was refused again: the task keeps it, with the reason of now."""
+        return await self._settle_dead(run, key, record, _record_text({**record, "reason": reason}))
+
+    async def _settle_dead(self, run: str, key: str, record: dict[str, Any], new: str) -> bool:
+        keys = [run_key(run, name) for name in ("dead", "pages", "meta")]
+        return bool(await self._settle(keys=keys, args=[key, _record_text(record), new]))
 
     async def purge_runs(self, older_than_s: float) -> list[str]:
         """Deletes everything about the runs seeded (or requeued) before that, except unfinished ones."""

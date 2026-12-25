@@ -41,6 +41,9 @@
   `FLEET_MAX_DEFERRALS`. Uma exceção do próprio código conta como tentativa e termina como
   tarefa morta, com a exceção no motivo. A tarefa que derruba todo worker que a pega é
   abandonada depois de `FLEET_MAX_DELIVERIES` entregas.
+- **Páginas guardadas** ([`fleet/kept.py`](../../fleet/kept.py)): quando a tarefa morre porque o leitor recusou a
+  página, ela fica no Redis junto da execução, sem os cookies. O `fleet reread` a entrega ao leitor corrigido, e o
+  resultado passa pelo mesmo veredito. Página de bloqueio não é guardada: o conteúdo não está nela.
 - **Desligamento**: ao receber SIGTERM, o worker não pega nada novo, tem
   `FLEET_SHUTDOWN_GRACE_S` para terminar o que está fazendo e devolve o resto à fila na hora,
   sem gastar tentativa. Assim, tirar workers não custa trabalho.

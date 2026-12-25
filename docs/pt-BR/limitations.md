@@ -13,6 +13,8 @@
   `daily` grava cada dia sozinho; as semeadas à mão precisam do `store`.
 - O workflow diário começa com o Redis vazio. O dia em que o tempo acaba continua na execução seguinte,
   mas o de uma máquina perdida, ou parada pelo GitHub, recomeça do último ponto salvo.
+- O `reread` precisa do Redis da execução. O workflow diário começa com um vazio, e as páginas de um dia que falhou lá
+  se perdem com ele: elas citam pessoas, algumas com CPF, então não são publicadas. O dia é coletado de novo.
 - O GitHub atrasa as execuções agendadas: a primeira, marcada para as 04:37 de 22/12/2026, foi criada às
   12:16. O vigia que avisa quando nenhuma agendada começou também é agendado pelo GitHub.
 - Os manifestos do Kubernetes não têm banco de dados, nem Prometheus, nem Grafana: os pods expõem `/metrics` e têm

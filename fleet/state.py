@@ -92,6 +92,7 @@ async def verdict(redis: Redis, queue: Queue, run: str, sample: int | None = 30)
         return {"run": run, "status": "not_found"}
     open_tasks = await queue.open_count(run)
     dead = await queue.dead(run)
+    pages = set(await redis.hkeys(k("pages")))
     groups = await redis.smembers(k("groups"))
     announced = {g: int(t) for g, t in (await redis.hgetall(k("announced"))).items()}
     conflicts = await redis.smembers(k("conflicts"))
@@ -165,6 +166,7 @@ async def verdict(redis: Redis, queue: Queue, run: str, sample: int | None = 30)
         "open_tasks": open_tasks,
         "dead_tasks": len(dead),
         "dead_by_reason": _count_reasons(dead),
+        "dead_with_page": len(pages & dead.keys()),  # `fleet reread` can read them without the site
     }
 
 

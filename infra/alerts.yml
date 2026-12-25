@@ -9,7 +9,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "{{ $value | humanize }} {{ $labels.kind }} tasks died in 10 minutes"
-          description: "`fleet verify <run>` gives the reasons; `fleet requeue-dead <run>` after the fix."
+          description: "`fleet verify <run>` gives the reasons; after the fix, `fleet reread <run>` or `fleet requeue-dead <run>`."
 
       # The reader did not recognize the page: the site changed its layout, and every page of that
       # kind will die the same way.

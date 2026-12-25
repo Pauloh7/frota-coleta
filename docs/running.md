@@ -46,12 +46,23 @@ was scraping the 4 workers, the browser one included, and had the 5 alert rules 
 
 `fleet verify` exits with code 0 only for `ok` and `confirmed_empty`, so it can gate a pipeline.
 
-When a run ends `incomplete` and the cause is fixed (a reader updated to the new layout, for
-example), only the dead tasks run again, and the verdict is computed over the whole run:
+When a run ends `incomplete` and the cause is fixed, only the dead tasks run again, and the verdict is
+computed over the whole run. There are two commands:
 
 ```
-docker compose run --rm --no-deps worker python -m fleet requeue-dead <run> --only UnknownStructure
+docker compose run --rm --no-deps worker python -m fleet reread <run>
+docker compose run --rm --no-deps worker python -m fleet requeue-dead <run>
 ```
+
+- **`reread`** is for a page that came and the reader refused (a new layout, a new label). The page was kept,
+  so the fixed reader reads it without asking the site again. What it finds next, such as the articles of a
+  listing, goes to the queue as usual. A page still refused stays dead, with its new reason. `verify` says how many
+  there are (`dead_with_page`).
+- **`requeue-dead`** asks the site again. It is for the rest: a 404, a block, the network.
+
+Both take `--only UnknownStructure`, or any other failure class. Each run keeps up to 64 MB of pages, compressed
+(`FLEET_KEPT_PAGES_MB`; 0 keeps none). The listings recorded from the gazette take 24 to 30 KB each. The fix has to be in the
+image that runs `reread`.
 
 Seeding a run deletes from Redis the finished ones seeded or requeued more than 7 days ago
 (`FLEET_RUN_TTL_S`), so store them in the database (below) or export them with `verify --out`.
@@ -73,7 +84,7 @@ docker compose run --rm --no-deps worker python -m fleet store
 - **`store`** takes every finished run in Redis, or the ones named. The verdict of a run is
   always stored; its items, only if the verdict is good and their number matches it. So half
   a day never gets mixed with the rest, and the bad run is still on record. A run fixed with
-  `requeue-dead` can be stored again.
+  `reread` or `requeue-dead` can be stored again.
 - **`runs`, `items`, `run_items`**: `items` has one row per version of an item. Collecting it
   again adds a row only if its content changed, and `run_items` says which versions each run
   saw, so any past run can be rebuilt as it was.

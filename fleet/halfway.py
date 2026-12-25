@@ -6,7 +6,7 @@ no page is asked twice.
 
 With `--verdicts-only` the file is `slim`, because it goes to a public branch: the items are reduced to
 their ids, and each task to what the source says it needs to be read (`Source.slim`). Error messages,
-which may quote a page, are reduced to their class.
+which may quote a page, are reduced to their class. The pages kept for `fleet reread` stay out.
 
 The file is all or nothing. Every open task must be in it, or saving fails: a run with an open task
 that is nowhere would never end. One that cannot be read is ignored, and the day starts over.
@@ -60,6 +60,8 @@ async def dump(redis: Redis, run: str, *, slim: bool) -> dict[str, Any]:
     if set(tasks) != set(keys.get("open", [])):
         raise RuntimeError(f"run {run}: the open tasks and the queue do not match, not saving it halfway")
     if slim:
+        keys.pop("pages", None)
+        keys.get("meta", {}).pop("kept_bytes", None)
         keys["items"] = {i: json.dumps({"id": i}) for i in keys.get("items", {})}
         tasks = {k: _slim_task(t) for k, t in tasks.items()}
         for key, raw in keys.get("dead", {}).items():
