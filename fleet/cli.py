@@ -8,6 +8,8 @@ python -m fleet worker [--until-empty]                          runs a worker
 python -m fleet verify <run> [--out items.jsonl]
 python -m fleet reread <run> [--only UnknownStructure]          reads again the pages the reader refused,
                                                                 without asking the site
+python -m fleet cases save <run> [--only UnknownStructure]      writes those pages to cases/, as test cases
+python -m fleet cases check [--accept]                          what the readers read in the saved cases
 python -m fleet requeue-dead <run> [--only UnknownStructure]    tries the dead tasks again, on the site
 python -m fleet migrate                                         creates or updates the tables
 python -m fleet store [<run> ...]                               finished runs, Redis → database
@@ -45,7 +47,7 @@ from prometheus_client import start_http_server
 from redis.asyncio import Redis
 from sqlalchemy import Engine, create_engine
 
-from . import archive, daily, halfway, kept, page, state, storage, tracing
+from . import archive, cases, daily, halfway, kept, page, state, storage, tracing
 from .browser import Browser
 from .config import Config
 from .fetcher import HttpFetcher
@@ -267,6 +269,34 @@ async def _reread(config: Config, run_id: str, only: str | None) -> int:
     return 1 if result.refused else 0
 
 
+async def _save_cases(config: Config, run_id: str, only: str | None, folder: Path) -> int:
+    r = _redis(config)
+    found = await r.exists(run_key(run_id, "meta"))
+    saved = await cases.save(Queue(r), run_id, folder, only)
+    await r.aclose()
+    if not found:
+        print(f"run not found: {run_id}", file=sys.stderr)
+        return 1
+    for path in saved.new:
+        print(path)
+    print(f"{len(saved.new)} pages saved, {len(saved.already)} already there")
+    if saved.without_page:
+        print(f"{saved.without_page} dead tasks without a page")
+    if saved.new:
+        print("They are as the site sent them and may name people: review them before they go anywhere public")
+    return 0
+
+
+def _check_cases(folder: Path, accept: bool) -> int:
+    """Exit code 0 only if there are cases and every one is read as accepted."""
+    checked = [cases.check(path, accept) for path in cases.find(folder)]
+    for c in checked:
+        print(f"{c.status}: {c.case.name} — {c.detail}")
+    if not checked:
+        print(f"no cases in {folder}", file=sys.stderr)
+    return 0 if checked and all(c.status == "ok" for c in checked) else 1
+
+
 def _start_target(faults_json: str, count: int) -> tuple[str, Any]:
     import uvicorn
 
@@ -327,7 +357,15 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--out", type=Path, help="write the items as JSON lines")
     rr = sub.add_parser("reread", help="read again the pages the reader refused, once it is fixed, without the site")
     q = sub.add_parser("requeue-dead", help="publish the run's dead tasks again, once their cause is fixed")
-    for p in (rr, q):
+    ca = sub.add_parser("cases", help="the pages the reader refused, as test cases").add_subparsers(
+        dest="action", required=True
+    )
+    cs = ca.add_parser("save", help="write the refused pages of a run, before `reread` drops them")
+    cc = ca.add_parser("check", help="read the saved cases; exit code 0 only if all are read as accepted")
+    cc.add_argument("--accept", action="store_true", help="what is read now is right: expect it from now on")
+    for p in (cs, cc):
+        p.add_argument("--folder", type=Path, default=cases.FOLDER, help="default: cases, which is out of git")
+    for p in (rr, q, cs):
         p.add_argument("run")
         p.add_argument("--only", metavar="CLASS", help="only this failure class, e.g. UnknownStructure")
     sub.add_parser("migrate", help="create or update the database tables")
@@ -413,6 +451,10 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(seeding)
     if args.command == "reread":
         return asyncio.run(_reread(config, args.run, args.only))
+    if args.command == "cases":
+        if args.action == "check":
+            return _check_cases(args.folder, args.accept)
+        return asyncio.run(_save_cases(config, args.run, args.only, args.folder))
     if args.command == "requeue-dead":
         return asyncio.run(_requeue_dead(config, args.run, args.only))
     return asyncio.run(_demo(config, args.workers, args.faults, args.count))

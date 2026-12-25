@@ -44,6 +44,8 @@
 - **Páginas guardadas** ([`fleet/kept.py`](../../fleet/kept.py)): quando a tarefa morre porque o leitor recusou a
   página, ela fica no Redis junto da execução, sem os cookies. O `fleet reread` a entrega ao leitor corrigido, e o
   resultado passa pelo mesmo veredito. Página de bloqueio não é guardada: o conteúdo não está nela.
+  O `fleet cases` ([`fleet/cases.py`](../../fleet/cases.py)) salva essas páginas em arquivos, para testar o leitor
+  com elas dali em diante.
 - **Desligamento**: ao receber SIGTERM, o worker não pega nada novo, tem
   `FLEET_SHUTDOWN_GRACE_S` para terminar o que está fazendo e devolve o resto à fila na hora,
   sem gastar tentativa. Assim, tirar workers não custa trabalho.

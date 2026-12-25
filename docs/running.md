@@ -64,6 +64,23 @@ Both take `--only UnknownStructure`, or any other failure class. Each run keeps 
 (`FLEET_KEPT_PAGES_MB`; 0 keeps none). The listings recorded from the gazette take 24 to 30 KB each. The fix has to be in the
 image that runs `reread`.
 
+`reread` proves the fix once and drops the page. To keep the page as a test, save it **before** `reread`. This runs from the
+checkout, with the Redis of Compose:
+
+```
+python -m fleet cases save <run> --only UnknownStructure   # one folder for each page, in cases/
+python -m fleet cases check                                # after the fix: what the reader reads in each page
+python -m fleet cases check --accept                       # you compared it with the page, and it is right
+```
+
+From then on `cases check` and `pytest` fail if the reader refuses that page again or reads something else in it. A refusal
+is never accepted, nor is a page from which nothing is read. The tool cannot tell whether what is read is right: that is
+the comparison you make before `--accept`.
+
+`cases/` is out of git because a page may name people. To have CI check a case, anonymize its files (the page, and also
+`case.json` and `expected.json`), accept it again and move its folder to `tests/data/cases/`. Saving the run again does
+not write over a case that is already there.
+
 Seeding a run deletes from Redis the finished ones seeded or requeued more than 7 days ago
 (`FLEET_RUN_TTL_S`), so store them in the database (below) or export them with `verify --out`.
 

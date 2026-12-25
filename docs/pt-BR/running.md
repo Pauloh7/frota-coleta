@@ -66,6 +66,23 @@ Os dois aceitam `--only UnknownStructure`, ou outra classe de falha. Cada execu�
 compactadas (`FLEET_KEPT_PAGES_MB`; 0 não guarda nenhuma). As listagens gravadas do diário ocupam de 24 a 30 KB cada. A
 correção tem de estar na imagem que roda o `reread`.
 
+O `reread` prova a correção uma vez e descarta a página. Para ela ficar como teste, salve-a **antes** do `reread`. Isto roda
+a partir do repositório, com o Redis do Compose:
+
+```
+python -m fleet cases save <execução> --only UnknownStructure   # uma pasta para cada página, em cases/
+python -m fleet cases check                                     # depois da correção: o que o leitor lê em cada página
+python -m fleet cases check --accept                            # você comparou com a página, e está certo
+```
+
+Daí em diante, o `cases check` e o `pytest` falham se o leitor recusar aquela página de novo ou ler outra coisa nela. Uma
+recusa nunca é aceita, nem uma página da qual nada foi lido. A ferramenta não sabe se o que foi lido está certo: essa é a
+comparação que você faz antes do `--accept`.
+
+A pasta `cases/` fica fora do git porque a página pode citar pessoas. Para o CI conferir um caso, anonimize os arquivos dele
+(a página, e também o `case.json` e o `expected.json`), aceite de novo e mova a pasta para `tests/data/cases/`. Salvar a
+execução outra vez não sobrescreve um caso que já está lá.
+
 Semear uma execução apaga do Redis as já terminadas que foram semeadas ou reenfileiradas há
 mais de 7 dias (`FLEET_RUN_TTL_S`). Grave no banco (abaixo) ou exporte com `verify --out` o que
 quiser guardar.

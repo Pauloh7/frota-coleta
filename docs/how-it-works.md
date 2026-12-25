@@ -44,6 +44,8 @@
 - **Kept pages** ([`fleet/kept.py`](../fleet/kept.py)): when a task dies because the reader refused the page, the
   page stays in Redis with the run, without its cookies. `fleet reread` gives it to the fixed reader, and the
   result goes through the same verdict. A block page is not kept: the content is not in it.
+  `fleet cases` ([`fleet/cases.py`](../fleet/cases.py)) saves those pages as files, to test the reader against them
+  from then on.
 - **Shutdown**: on SIGTERM a worker takes nothing new, has `FLEET_SHUTDOWN_GRACE_S` to finish
   what it is doing, and hands the rest back to the queue at once, without using up an
   attempt. So removing workers does not cost work.

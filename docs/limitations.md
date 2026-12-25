@@ -13,7 +13,7 @@
   each day by itself; runs seeded by hand need `store`.
 - The daily workflow starts with an empty Redis. A day the time runs out on goes on in the next run, but
   one whose machine is lost, or stopped by GitHub, starts over from the last point saved.
-- `reread` needs the Redis of the run. The daily workflow starts with an empty one, and the pages of a day that failed there
+- `reread` and `cases save` need the Redis of the run. The daily workflow starts with an empty one, and the pages of a day that failed there
   are lost with it: they name people, some with their CPF, so they are not published. The day is collected again.
 - GitHub starts scheduled runs late: the first one, set for 04:37 on 22/12/2026, was created at 12:16.
   The watchdog that says no scheduled run started is scheduled by GitHub too.

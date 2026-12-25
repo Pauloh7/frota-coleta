@@ -8,4 +8,6 @@ __pycache__/
 # The data branch, checked out by scripts/data_branch.sh
 /data/
 site/
+# Refused pages saved by `fleet cases save`: they may name people
+/cases/
 .coverage*

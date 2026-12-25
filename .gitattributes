@@ -1,4 +1,6 @@
 * text=auto eol=lf
+# As the site sent them, line endings included
+tests/data/cases/** -text
 *.pdf binary
 *.xlsx binary
 # Saved pages used by the tests, not code of this project: keep them out of the language stats.

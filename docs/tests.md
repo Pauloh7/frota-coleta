@@ -25,6 +25,10 @@ should and stays quiet just before.
   as if the label had been known from the start. A page still refused stays dead; a block and a 404 keep
   no page; the limit per run holds; a task requeued meanwhile is not touched; the pages stay out of the file that may be
   published.
+- **Refused pages as cases** ([`tests/test_cases.py`](../tests/test_cases.py)): the gazette pages refused by a reader that
+  does not know the label are saved, accepted once it is fixed, and refused again if the fix is undone. A field read
+  differently is noticed; a refusal and an empty reading are never accepted; saving again keeps what was edited by
+  hand. The cases in `cases/` and `tests/data/cases/` are checked here too; the repository has none yet.
 - **Queue and pacing** ([`tests/test_queue.py`](../tests/test_queue.py)): the same URL is not
   published twice; a rescheduled task only comes back after its wait; a dead worker's task
   goes to another; a renewed claim does not, and renewing never steals a task back;
