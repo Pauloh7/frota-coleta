@@ -260,9 +260,9 @@ class Worker:
         return "dead"
 
     async def _keep(self, t: Task, page: Response) -> None:
-        limit = self.config.kept_pages_mb * 1024 * 1024
-        if limit and not await self.queue.keep_page(t, await asyncio.to_thread(kept.pack, page), limit):
-            log.warning("page not kept, the run already has %d MB of them: %s", self.config.kept_pages_mb, t.url)
+        limit = self.config.kept_pages_mb
+        if limit and not await kept.keep(self.queue, t, page, limit, self.config.s3_bucket):
+            log.warning("page not kept, the run already has %d MB of them: %s", limit, t.url)
 
     async def _process(self, claim: Claim) -> str:
         t = claim.task

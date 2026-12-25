@@ -55,7 +55,7 @@ async def save(queue: Queue, run: str, folder: Path, only: str | None = None) ->
     for key, record in (await queue.dead(run)).items():
         if only and failure_class(record["reason"]) != only:
             continue
-        packed = await queue.kept_page(run, key)
+        packed = await kept.fetch(queue, run, key)
         if packed is None:
             result.without_page += 1
             continue

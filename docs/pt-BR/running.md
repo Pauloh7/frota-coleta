@@ -18,14 +18,14 @@ Playwright é o extra opcional `[browser]` (`pip install ".[browser]"`); o `[dev
 
 | Imagem | Construção | Tamanho | Atende |
 |---|---|---:|---|
-| leve (a padrão) | `docker build .` | 286 MB | `FLEET_LANES=http`: toda tarefa por HTTP puro |
-| navegador | `docker build --target browser .` | 1,12 GB | `FLEET_LANES=browser`: as tarefas que precisam do Chromium |
+| leve (a padrão) | `docker build .` | 323 MB | `FLEET_LANES=http`: toda tarefa por HTTP puro |
+| navegador | `docker build --target browser .` | 1,15 GB | `FLEET_LANES=browser`: as tarefas que precisam do Chromium |
 
 Um worker pode atender as duas faixas (`FLEET_LANES=http,browser`), que é o que o `python -m fleet
 worker` faz fora do Docker.
 
 **Frota de verdade** (Redis, site-alvo, 3 workers leves e um com navegador, em processos separados,
-Prometheus, Grafana e Jaeger):
+um servidor S3, Prometheus, Grafana e Jaeger):
 
 ```
 docker compose up -d --build
@@ -66,7 +66,20 @@ Os dois aceitam `--only UnknownStructure`, ou outra classe de falha. Cada execu�
 compactadas (`FLEET_KEPT_PAGES_MB`; 0 não guarda nenhuma). As listagens gravadas do diário ocupam de 24 a 30 KB cada. A
 correção tem de estar na imagem que roda o `reread`.
 
-O `reread` prova a correção uma vez e descarta a página. Para ela ficar como teste, salve-a **antes** do `reread`. Isto roda
+Com `FLEET_S3_BUCKET`, essas páginas vão para esse bucket e o Redis guarda só o endereço delas, então os 64 MB deixam de
+limitar quantas ficam. O Compose já o define, com um [SeaweedFS](https://github.com/seaweedfs/seaweedfs), que fala a API do
+S3, e chaves locais. Para a AWS, deixe `AWS_ENDPOINT_URL_S3` de fora, dê as credenciais de qualquer das formas que o boto3
+lê e rode:
+
+```
+python -m fleet bucket --days 30   # cria o bucket, se não houver, e a regra que apaga cada página depois de 30 dias
+```
+
+Rode antes dos workers. Ele não mexe nas outras regras do bucket. As páginas podem citar pessoas: mantenha o bucket privado,
+que é como a AWS o cria. Quem roda o `reread` ou o `cases save` também precisa de acesso a ele; a partir do repositório, com o
+Compose, são `AWS_ENDPOINT_URL_S3=http://127.0.0.1:8333` e as chaves do `docker-compose.yml`.
+
+O `reread` prova a correção uma vez e descarta a página (num bucket o arquivo fica até o prazo acabar, mas nada leva a ele). Para ela ficar como teste, salve-a **antes** do `reread`. Isto roda
 a partir do repositório, com o Redis do Compose:
 
 ```

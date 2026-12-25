@@ -61,7 +61,7 @@ caminhada trouxe.
 - **Nova tentativa só para o que é passageiro**: um erro de rede volta mais tarde; um layout
   desconhecido para na hora, para alguém olhar.
 - **Navegador só quando precisa** (Playwright): cada fonte diz que páginas pedem um. Essas vão para uma
-  faixa própria, atendida por uma imagem com Chromium (1,12 GB), e o resto roda numa sem ele (286 MB).
+  faixa própria, atendida por uma imagem com Chromium (1,15 GB), e o resto roda numa sem ele (323 MB).
   Ele espera a mesma vez que todo o resto e diz que é um navegador sem janela.
 - **Proxies**, se você tiver: o que falha fica de lado por um tempo, um site fora do ar não conta contra
   ele, e nada sai sem um deles. Eles não fazem a frota pedir mais.
@@ -69,9 +69,11 @@ caminhada trouxe.
   `incomplete`, `suspect` ou `error`, com o motivo.
 - **Escala automática no Kubernetes** (KEDA): de zero a 8 workers pelo trabalho que falta, e de zero
   a 2 com navegador pelas listagens que faltam.
+- **As páginas que não soube ler, guardadas**: no Redis ou num bucket S3. O leitor corrigido as lê sem pedir nada ao site, e
+  elas podem virar [casos de teste](docs/pt-BR/running.md).
 - **Histórico em MySQL**: todas as versões de cada item, e só os dias que faltam são coletados.
 - **Métricas e alertas** no Prometheus e no Grafana, cada regra de alerta com teste; **um trace por
-  tarefa** (OpenTelemetry, no Jaeger); 378 testes, parte deles com Redis, MySQL e Chromium de verdade,
+  tarefa** (OpenTelemetry, no Jaeger); 417 testes, parte deles com Redis, MySQL, S3 (SeaweedFS) e Chromium de verdade,
   e mypy, no [CI](.github/workflows/ci.yml).
 
 ![Grafana durante uma execução: cerca de 40 pedidos por segundo, a fila subindo a 4.000 tarefas e caindo a zero, e as páginas que vieram bloqueadas ou incompletas.](docs/img/grafana.png)

@@ -15,6 +15,9 @@
   one whose machine is lost, or stopped by GitHub, starts over from the last point saved.
 - `reread` and `cases save` need the Redis of the run. The daily workflow starts with an empty one, and the pages of a day that failed there
   are lost with it: they name people, some with their CPF, so they are not published. The day is collected again.
+- The bucket was tested on moto and on SeaweedFS, never on AWS: its permissions, its cost and the deletion after 30 days were
+  not seen working. SeaweedFS creates a bucket that does not exist, without the rule; AWS refuses the page, which stays in
+  Redis. The Kubernetes manifests and the daily workflow do not use a bucket.
 - GitHub starts scheduled runs late: the first one, set for 04:37 on 22/12/2026, was created at 12:16.
   The watchdog that says no scheduled run started is scheduled by GitHub too.
 - The Kubernetes manifests have no database, and no Prometheus nor Grafana: the pods expose `/metrics` and

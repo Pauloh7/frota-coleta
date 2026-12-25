@@ -30,7 +30,7 @@
   pausa não para os outros. Em cada worker, só uma vaga por vez procura trabalho.
 - **Faixas**: a tarefa que precisa de navegador vai para `fleet:tasks:browser`, as outras para
   `fleet:tasks`, e as novas tentativas ficam na faixa dela. O worker atende as faixas de `FLEET_LANES`.
-  A imagem leve (286 MB, sem Playwright) atende `http`; a de navegador (1,12 GB, com Chromium) atende
+  A imagem leve (323 MB, sem Playwright) atende `http`; a de navegador (1,15 GB, com Chromium) atende
   `browser` (as duas construídas em 21/12/2026). Assim cada grupo escala pelo próprio trabalho, e um
   pod de 1 GB de memória só fica de pé enquanto há listagem para percorrer.
 - **Novas tentativas** ([`fleet/worker.py`](../../fleet/worker.py)): rede, 5xx, página
@@ -44,6 +44,9 @@
 - **Páginas guardadas** ([`fleet/kept.py`](../../fleet/kept.py)): quando a tarefa morre porque o leitor recusou a
   página, ela fica no Redis junto da execução, sem os cookies. O `fleet reread` a entrega ao leitor corrigido, e o
   resultado passa pelo mesmo veredito. Página de bloqueio não é guardada: o conteúdo não está nela.
+  Com um bucket ([`fleet/bucket.py`](../../fleet/bucket.py)), a página vai para o S3 e o Redis guarda o endereço. Se o bucket
+  falha, ela fica no Redis e um alerta avisa. Se ele falha na hora de ler de volta, o `reread` para com erro: só a resposta
+  de que o objeto não existe conta como página que se foi.
   O `fleet cases` ([`fleet/cases.py`](../../fleet/cases.py)) salva essas páginas em arquivos, para testar o leitor
   com elas dali em diante.
 - **Desligamento**: ao receber SIGTERM, o worker não pega nada novo, tem

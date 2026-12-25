@@ -76,7 +76,7 @@ the gazette, the spreadsheet of the North Carolina portal), its ids have to be t
 ## A browser only for what needs one
 
 The North Carolina listing only shows up in a browser. Those tasks go to a lane of their own, with their
-own image: 1.12 GB, against 286 MB for the light one. The details and the attachments of the same portal go
+own image: 1.15 GB, against 323 MB for the light one. The details and the attachments of the same portal go
 over plain HTTP.
 
 **The cost:** two images and two deployments to keep.
@@ -102,8 +102,8 @@ there for a larger volume; one site at one request every 10 s does not need it.
 The parts I would change, in the order in which I expect them to matter. None of this is built or tested.
 
 1. **Redis with a replica and failover**, because today it is a single point.
-2. **Every raw page in object storage.** Today only the ones a reader refused are kept, in Redis and for as long as
-   the run (`fleet reread`). Keeping all would also allow reading again what was read wrong.
+2. **Every raw page in object storage.** Today only the ones a reader refused are kept, in Redis or in a
+   bucket (`fleet reread`). Keeping all would also allow reading again what was read wrong.
 3. **Items to the database during the run.** Today they stay in Redis until the verdict, and its memory is
    the limit of a run.
 4. **An owner and an alert for each source**, because with hundreds of sites some layout is always changing.

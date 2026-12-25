@@ -18,14 +18,14 @@ the optional extra `[browser]` (`pip install ".[browser]"`); `[dev]` brings it.
 
 | Image | Build | Size | Serves |
 |---|---|---:|---|
-| light (the default) | `docker build .` | 286 MB | `FLEET_LANES=http`: every task over plain HTTP |
-| browser | `docker build --target browser .` | 1.12 GB | `FLEET_LANES=browser`: the tasks that need Chromium |
+| light (the default) | `docker build .` | 323 MB | `FLEET_LANES=http`: every task over plain HTTP |
+| browser | `docker build --target browser .` | 1.15 GB | `FLEET_LANES=browser`: the tasks that need Chromium |
 
 A worker can serve both lanes (`FLEET_LANES=http,browser`), which is what `python -m fleet worker`
 does outside Docker.
 
 **A real fleet** (Redis, target site, 3 light workers and one with a browser, in separate processes,
-Prometheus, Grafana and Jaeger):
+an S3 server, Prometheus, Grafana and Jaeger):
 
 ```
 docker compose up -d --build
@@ -64,7 +64,19 @@ Both take `--only UnknownStructure`, or any other failure class. Each run keeps 
 (`FLEET_KEPT_PAGES_MB`; 0 keeps none). The listings recorded from the gazette take 24 to 30 KB each. The fix has to be in the
 image that runs `reread`.
 
-`reread` proves the fix once and drops the page. To keep the page as a test, save it **before** `reread`. This runs from the
+With `FLEET_S3_BUCKET`, those pages go to that bucket and Redis only has their addresses, so the 64 MB no longer limit how
+many are kept. Compose sets it, with a [SeaweedFS](https://github.com/seaweedfs/seaweedfs) that speaks the API of S3 and
+local keys. For AWS, leave `AWS_ENDPOINT_URL_S3` out and give the credentials in any of the ways boto3 reads them, then:
+
+```
+python -m fleet bucket --days 30   # creates the bucket if there is none, and the rule that deletes each page after 30 days
+```
+
+Run it before the workers. It leaves the other rules of the bucket as they are. Pages may name people: keep the bucket
+private, which is how AWS creates one. Whoever runs `reread` or `cases save` needs access to it too; from the checkout, with
+Compose, that is `AWS_ENDPOINT_URL_S3=http://127.0.0.1:8333` and the keys in `docker-compose.yml`.
+
+`reread` proves the fix once and drops the page (in a bucket the file stays until its days are over, but nothing leads to it). To keep the page as a test, save it **before** `reread`. This runs from the
 checkout, with the Redis of Compose:
 
 ```

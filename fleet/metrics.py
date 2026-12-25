@@ -17,6 +17,10 @@ READ_ERRORS = Counter(
     "Pages received that could not be read in full, by error class",
     ["kind", "error_class"],
 )
+BUCKET_ERRORS = Counter(
+    "fleet_bucket_errors_total",
+    "Refused pages the bucket did not take, kept in Redis instead",
+)
 LATENCY = Histogram(
     "fleet_latency_seconds",
     "Duration of each HTTP request",
