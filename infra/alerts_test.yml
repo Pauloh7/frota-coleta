@@ -18,7 +18,7 @@ tests:
           - exp_labels: { kind: listing, severity: warning }
             exp_annotations:
               summary: "1 listing tasks died in 10 minutes"
-              description: "`fleet verify <run>` gives the reasons; `fleet requeue-dead <run>` after the fix."
+              description: "`fleet verify <run>` gives the reasons; after the fix, `fleet reread <run>` or `fleet requeue-dead <run>`."
       - { eval_time: 15m, alertname: FleetTasksDied, exp_alerts: [] } # out of the window
 
   - name: a changed layout is critical

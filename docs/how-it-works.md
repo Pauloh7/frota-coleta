@@ -41,6 +41,9 @@
   without using up an attempt, up to `FLEET_MAX_DEFERRALS`. An exception in our own code
   counts as an attempt and ends as a dead task with the exception as its reason. A task that
   takes down every worker that picks it up is given up on after `FLEET_MAX_DELIVERIES`.
+- **Kept pages** ([`fleet/kept.py`](../fleet/kept.py)): when a task dies because the reader refused the page, the
+  page stays in Redis with the run, without its cookies. `fleet reread` gives it to the fixed reader, and the
+  result goes through the same verdict. A block page is not kept: the content is not in it.
 - **Shutdown**: on SIGTERM a worker takes nothing new, has `FLEET_SHUTDOWN_GRACE_S` to finish
   what it is doing, and hands the rest back to the queue at once, without using up an
   attempt. So removing workers does not cost work.

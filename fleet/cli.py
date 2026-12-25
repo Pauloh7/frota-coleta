@@ -6,7 +6,9 @@ python -m fleet seed ncevp                                      open solicitatio
 python -m fleet seed crossref --from 2026-12-15 --until 2026-12-19  SciELO Brazil works, by day of indexing
 python -m fleet worker [--until-empty]                          runs a worker
 python -m fleet verify <run> [--out items.jsonl]
-python -m fleet requeue-dead <run> [--only UnknownStructure]    tries the dead tasks again
+python -m fleet reread <run> [--only UnknownStructure]          reads again the pages the reader refused,
+                                                                without asking the site
+python -m fleet requeue-dead <run> [--only UnknownStructure]    tries the dead tasks again, on the site
 python -m fleet migrate                                         creates or updates the tables
 python -m fleet store [<run> ...]                               finished runs, Redis → database
 python -m fleet seed-missing sigpub --association amupe --since 2026-12-01 [--limit 1]
@@ -43,7 +45,7 @@ from prometheus_client import start_http_server
 from redis.asyncio import Redis
 from sqlalchemy import Engine, create_engine
 
-from . import archive, daily, halfway, page, state, storage, tracing
+from . import archive, daily, halfway, kept, page, state, storage, tracing
 from .browser import Browser
 from .config import Config
 from .fetcher import HttpFetcher
@@ -243,6 +245,28 @@ async def _requeue_dead(config: Config, run_id: str, only: str | None) -> int:
     return 0
 
 
+async def _reread(config: Config, run_id: str, only: str | None) -> int:
+    """Exit code 0 only if every kept page was read."""
+    r = _redis(config)
+    queue = Queue(r)
+    await queue.setup()
+    if not await r.exists(run_key(run_id, "meta")):
+        print(f"run not found: {run_id}", file=sys.stderr)
+        await r.aclose()
+        return 1
+    result = await kept.reread(r, queue, run_id, only)
+    left = await queue.open_count(run_id)
+    await r.aclose()
+    print(f"{result.read} pages read, without asking the site")
+    for cls, n in result.refused.most_common():
+        print(f"{n} still not read: {cls}")
+    if result.without_page:
+        print(f"{result.without_page} dead tasks without a page: `requeue-dead` asks the site for them")
+    if left:
+        print(f"{left} tasks to do: run a worker")
+    return 1 if result.refused else 0
+
+
 def _start_target(faults_json: str, count: int) -> tuple[str, Any]:
     import uvicorn
 
@@ -301,9 +325,11 @@ def main(argv: list[str] | None = None) -> int:
     v = sub.add_parser("verify", help="print the run's verdict; exit code 0 only for ok/confirmed_empty")
     v.add_argument("run")
     v.add_argument("--out", type=Path, help="write the items as JSON lines")
+    rr = sub.add_parser("reread", help="read again the pages the reader refused, once it is fixed, without the site")
     q = sub.add_parser("requeue-dead", help="publish the run's dead tasks again, once their cause is fixed")
-    q.add_argument("run")
-    q.add_argument("--only", metavar="CLASS", help="only this failure class, e.g. UnknownStructure")
+    for p in (rr, q):
+        p.add_argument("run")
+        p.add_argument("--only", metavar="CLASS", help="only this failure class, e.g. UnknownStructure")
     sub.add_parser("migrate", help="create or update the database tables")
     st = sub.add_parser("store", help="store finished runs in the database (all of them by default)")
     st.add_argument("run", nargs="*")
@@ -385,6 +411,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "seed-missing":
         seeding = _seed_missing(config, args.source, args.since, until, args.limit, association=args.association)
         return asyncio.run(seeding)
+    if args.command == "reread":
+        return asyncio.run(_reread(config, args.run, args.only))
     if args.command == "requeue-dead":
         return asyncio.run(_requeue_dead(config, args.run, args.only))
     return asyncio.run(_demo(config, args.workers, args.faults, args.count))

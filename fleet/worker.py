@@ -9,7 +9,8 @@ Outcomes of a task:
   comes back later without using up an attempt, up to `max_deferrals`;
 - dead: a failure that trying again does not fix (unknown layout, a page that contradicts
   itself, a 404 for something the listing showed), or attempts used up. It is recorded with
-  its reason and prevents an `ok` verdict. `fleet requeue-dead` puts it back;
+  its reason and prevents an `ok` verdict. If its page came and the reader refused it, the page is
+  kept (kept.py) and `fleet reread` reads it again; `fleet requeue-dead` asks the site again;
 - lost: this worker stopped renewing the claim (it froze, or Redis was out of reach) and
   another one took the task. The new owner decides the outcome.
 
@@ -37,7 +38,7 @@ from opentelemetry.trace import Status, StatusCode, get_current_span
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from . import metrics, state, tracing
+from . import kept, metrics, state, tracing
 from .browser import Browser
 from .config import Config
 from .fetcher import Fetcher, HttpFetcher, Response
@@ -45,7 +46,7 @@ from .pacing import current_interval, domain, record_429, record_ok, wait_turn
 from .proxies import NoProxy
 from .queue import Claim, Queue
 from .sources import SOURCES
-from .sources.base import BrowserSource, ReadError, SessionSource, Source
+from .sources.base import Blocked, BrowserSource, ReadError, SessionSource, Source
 from .tasks import Task
 
 log = logging.getLogger("fleet.worker")
@@ -54,13 +55,22 @@ PENDING_S = 5  # between readings of the queue size for the metrics
 
 
 class Failure(Exception):
-    def __init__(self, cls: str, detail: str, transient: bool, min_wait_s: float = 0.0, deferral: bool = False):
+    def __init__(
+        self,
+        cls: str,
+        detail: str,
+        transient: bool,
+        min_wait_s: float = 0.0,
+        deferral: bool = False,
+        page: Response | None = None,
+    ):
         super().__init__(f"{cls}: {detail}")
         self.cls = cls
         self.detail = detail
         self.transient = transient
         self.min_wait_s = min_wait_s
         self.deferral = deferral  # the site's failure (429) or the proxies', not the task's
+        self.page = page  # what the reader refused, to be read again once it is fixed
 
 
 def _retry_after(response: Response) -> float | None:
@@ -175,14 +185,22 @@ class Worker:
         source = SOURCES.get(t.source)
         if source is None:
             raise Failure("UnknownSource", t.source, transient=False)
+        page: Response | None = None
         try:
-            response = await self._fetch(t, source)
+            page = response = await self._fetch(t, source)
             # Reading can be heavy (a PDF of hundreds of pages): in a thread, so the loop keeps going.
             with tracing.tracer().start_as_current_span("read"):
                 result = await asyncio.to_thread(source.read, t, response)
         except ReadError as e:
             metrics.READ_ERRORS.labels(t.kind, type(e).__name__).inc()
-            raise Failure(type(e).__name__, e.reason, transient=e.transient) from e
+            if isinstance(e, Blocked):
+                page = None  # the site's verification page: no reader will find the content there
+            raise Failure(type(e).__name__, e.reason, transient=e.transient, page=page) from e
+        except (Failure, RedisError):
+            raise
+        except Exception as e:
+            log.exception("unexpected error at %s", t.url)
+            raise Failure("UnexpectedError", f"{type(e).__name__}: {e}", transient=True, page=page) from e
         # Store what was read before publishing the next tasks: if the worker dies halfway, the
         # task comes back and repeats both (storing by id and publishing with dedupe duplicate nothing).
         with tracing.tracer().start_as_current_span("record") as span:
@@ -241,6 +259,11 @@ class Worker:
         log.warning("dead task: %s %s — %s", claim.task.kind, claim.task.url, reason)
         return "dead"
 
+    async def _keep(self, t: Task, page: Response) -> None:
+        limit = self.config.kept_pages_mb * 1024 * 1024
+        if limit and not await self.queue.keep_page(t, await asyncio.to_thread(kept.pack, page), limit):
+            log.warning("page not kept, the run already has %d MB of them: %s", self.config.kept_pages_mb, t.url)
+
     async def _process(self, claim: Claim) -> str:
         t = claim.task
         if claim.deliveries > self.config.max_deliveries:
@@ -282,6 +305,8 @@ class Worker:
                 reason = f"{f.cls} (after {t.deferrals + 1} deferrals): {f.detail}"
             else:
                 reason = f"{f.cls} (after {t.attempts + 1} attempts): {f.detail}"
+            if f.page:
+                await self._keep(t, f.page)
             return await self._kill(claim, reason)
         await self.queue.done(claim)
         return "done"

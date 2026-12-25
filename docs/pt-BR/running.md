@@ -48,13 +48,23 @@ carregadas.
 `fleet verify` sai com código 0 só para `ok` e `confirmed_empty`, então dá para usar como
 trava num pipeline.
 
-Quando uma execução termina `incomplete` e a causa é corrigida (um leitor atualizado para o
-layout novo, por exemplo), só as tarefas mortas rodam de novo, e o veredito é calculado
-sobre a execução inteira:
+Quando uma execução termina `incomplete` e a causa é corrigida, só as tarefas mortas rodam de novo, e o
+veredito é calculado sobre a execução inteira. São dois comandos:
 
 ```
-docker compose run --rm --no-deps worker python -m fleet requeue-dead <execução> --only UnknownStructure
+docker compose run --rm --no-deps worker python -m fleet reread <execução>
+docker compose run --rm --no-deps worker python -m fleet requeue-dead <execução>
 ```
+
+- O **`reread`** é para a página que veio e o leitor recusou (um layout novo, um rótulo novo). Ela foi guardada,
+  então o leitor corrigido a lê sem pedir nada ao site. O que ele descobre, como as matérias de uma listagem, vai
+  para a fila como sempre. A página que continua recusada segue morta, com o motivo novo. O `verify` diz quantas
+  são (`dead_with_page`).
+- O **`requeue-dead`** pede de novo ao site. É para o resto: um 404, um bloqueio, a rede.
+
+Os dois aceitam `--only UnknownStructure`, ou outra classe de falha. Cada execução guarda até 64 MB de páginas,
+compactadas (`FLEET_KEPT_PAGES_MB`; 0 não guarda nenhuma). As listagens gravadas do diário ocupam de 24 a 30 KB cada. A
+correção tem de estar na imagem que roda o `reread`.
 
 Semear uma execução apaga do Redis as já terminadas que foram semeadas ou reenfileiradas há
 mais de 7 dias (`FLEET_RUN_TTL_S`). Grave no banco (abaixo) ou exporte com `verify --out` o que
@@ -77,7 +87,7 @@ docker compose run --rm --no-deps worker python -m fleet store
 - **`store`** pega todas as execuções terminadas que estão no Redis, ou as que você indicar. O
   veredito é sempre gravado; os itens, só se o veredito for bom e a quantidade bater com ele.
   Assim, meio dia de coleta nunca se mistura com o resto, e a execução ruim fica registrada.
-  Uma execução corrigida com `requeue-dead` pode ser gravada de novo.
+  Uma execução corrigida com `reread` ou `requeue-dead` pode ser gravada de novo.
 - **`runs`, `items`, `run_items`**: `items` tem uma linha por versão de um item. Coletá-lo de
   novo só acrescenta linha se o conteúdo mudou, e `run_items` diz que versões cada execução
   viu. Dá para remontar qualquer execução antiga como ela foi.

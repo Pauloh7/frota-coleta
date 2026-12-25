@@ -102,7 +102,8 @@ there for a larger volume; one site at one request every 10 s does not need it.
 The parts I would change, in the order in which I expect them to matter. None of this is built or tested.
 
 1. **Redis with a replica and failover**, because today it is a single point.
-2. **Raw pages in object storage**, to read them again after a fix without asking the site again.
+2. **Every raw page in object storage.** Today only the ones a reader refused are kept, in Redis and for as long as
+   the run (`fleet reread`). Keeping all would also allow reading again what was read wrong.
 3. **Items to the database during the run.** Today they stay in Redis until the verdict, and its memory is
    the limit of a run.
 4. **An owner and an alert for each source**, because with hundreds of sites some layout is always changing.

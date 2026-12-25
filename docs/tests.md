@@ -2,13 +2,13 @@
 
 # Tests
 
-`pytest -n 5`: 378 tests, about 45 s (22/12/2026). They use an in-memory Redis, and the ones with a
+`pytest -n 5`: 395 tests, about a minute (25/12/2026). They use an in-memory Redis, and the ones with a
 browser need `playwright install --only-shell chromium`. With
 `TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
 **erased** before each test. [CI](../.github/workflows/ci.yml) does both, and also starts the
 fleet on compose with faults switched on and on a kind cluster with KEDA, and requires an
-`ok` verdict in both. It stops if the tests cover less than 88% of the package (91% on 22/12/2026, lines and
-branches; the commands in `cli.py` are the least covered, at 56%). CI also type-checks the package with mypy and tests the alert rules with
+`ok` verdict in both. It stops if the tests cover less than 88% of the package (92% on 25/12/2026, lines and
+branches; the commands in `cli.py` are the least covered, at 62%). CI also type-checks the package with mypy and tests the alert rules with
 `promtool test rules` ([`infra/alerts_test.yml`](../infra/alerts_test.yml)): each rule fires when it
 should and stays quiet just before.
 
@@ -20,6 +20,11 @@ should and stays quiet just before.
   format. No mutation comes out as a page read with fewer notices.
 - **HTTP client** ([`tests/test_fetcher.py`](../tests/test_fetcher.py)): a worker with 25 tasks at the
   same time has 25 connections, not the 10 that curl_cffi opens by default.
+- **Kept pages** ([`tests/test_kept.py`](../tests/test_kept.py)): a gazette reader that does not know the edition
+  label refuses the recorded listings; once fixed, `reread` takes the run to `ok`, and the site gets the same requests
+  as if the label had been known from the start. A page still refused stays dead; a block and a 404 keep
+  no page; the limit per run holds; a task requeued meanwhile is not touched; the pages stay out of the file that may be
+  published.
 - **Queue and pacing** ([`tests/test_queue.py`](../tests/test_queue.py)): the same URL is not
   published twice; a rescheduled task only comes back after its wait; a dead worker's task
   goes to another; a renewed claim does not, and renewing never steals a task back;

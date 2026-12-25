@@ -102,8 +102,8 @@ ali para um volume maior; um site a um pedido a cada 10 s não precisa dele.
 As partes que eu mudaria, na ordem em que espero que pesem. Nada disto foi construído nem testado.
 
 1. **Redis com réplica e troca automática**, porque hoje ele é um ponto único.
-2. **Páginas cruas num armazenamento de objetos**, para ler de novo depois de uma correção sem pedir de novo
-   ao site.
+2. **Todas as páginas cruas num armazenamento de objetos.** Hoje só são guardadas as que um leitor recusou, no
+   Redis e enquanto a execução existir (`fleet reread`). Guardar todas permitiria também reler o que foi lido errado.
 3. **Itens no banco durante a execução.** Hoje eles ficam no Redis até o veredito, e a memória dele é o limite
    de uma execução.
 4. **Um dono e um alerta para cada fonte**, porque com centenas de sites sempre há algum layout mudando.

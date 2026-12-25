@@ -42,6 +42,9 @@ class Config:
     shutdown_grace_s: float = 20.0
     # Seeding a run deletes the finished ones older than this, so Redis does not grow forever.
     run_ttl_s: float = 7 * 24 * 3600
+    # How much of the pages the readers refused each run keeps in Redis, compressed, for `fleet reread`
+    # (kept.py). 0 = none.
+    kept_pages_mb: int = 64
     # Where finished runs are stored (any SQLAlchemy URL; tested with MySQL and SQLite).
     database_url: str = ""
     concurrency: int = 8
@@ -76,6 +79,7 @@ class Config:
             max_deliveries=_int("FLEET_MAX_DELIVERIES", cls.max_deliveries),
             shutdown_grace_s=_float("FLEET_SHUTDOWN_GRACE_S", cls.shutdown_grace_s),
             run_ttl_s=_float("FLEET_RUN_TTL_S", cls.run_ttl_s),
+            kept_pages_mb=_int("FLEET_KEPT_PAGES_MB", cls.kept_pages_mb),
             database_url=os.environ.get("FLEET_DATABASE_URL", cls.database_url),
             concurrency=_int("FLEET_CONCURRENCY", cls.concurrency),
             timeout_s=_float("FLEET_TIMEOUT_S", cls.timeout_s),
