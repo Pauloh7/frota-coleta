@@ -9,6 +9,8 @@ there is no page or the page was not the content.
   Never the cookies.
 - It stays in Redis with the run, up to `kept_pages_mb` per run, and goes when the task succeeds or the
   run is purged. It never goes to the file of a day left halfway that may be published (halfway.py).
+- With `s3_bucket`, the page goes to the bucket (bucket.py) and Redis only has its address, whatever the size of
+  the pages. If the bucket fails, the page stays in Redis as above, and the failure is logged and counted.
 - Reading again changes nothing in what counts as proof: the result goes through the same verdict, and a page
   the reader still refuses stays dead, with its new reason.
 """
@@ -16,6 +18,7 @@ there is no page or the page was not the content.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import zlib
@@ -26,7 +29,7 @@ from datetime import UTC, datetime
 
 from redis.asyncio import Redis
 
-from . import state
+from . import bucket, metrics, state
 from .fetcher import Response
 from .queue import Queue, failure_class
 from .sources import SOURCES
@@ -76,6 +79,33 @@ def unpack(packed: str) -> Response:
     )
 
 
+async def keep(queue: Queue, task: Task, response: Response, limit_mb: int, s3_bucket: str = "") -> bool:
+    """Keeps the page a task is about to die with. False if there was no room left for it."""
+    packed = await asyncio.to_thread(pack, response)
+    if s3_bucket:
+        # The task has one name in the run: dying again, it writes over the page it had.
+        name = f"{bucket.PREFIX}{task.run}/{hashlib.sha256(task.key().encode()).hexdigest()[:32]}.json.gz"
+        try:
+            address = await asyncio.to_thread(bucket.put, s3_bucket, name, packed)
+        except bucket.BucketError as e:
+            metrics.BUCKET_ERRORS.inc()
+            log.error("page not in the bucket, keeping it in Redis: %s — %s", task.url, e)
+        else:
+            return await queue.keep_page(task, address)
+    return await queue.keep_page(task, packed, limit_mb * 1024 * 1024)
+
+
+async def fetch(queue: Queue, run: str, key: str) -> str | None:
+    """The kept page of a dead task, wherever it is, or None. A bucket that fails raises BucketError."""
+    kept = await queue.kept_page(run, key)
+    if kept is None or not kept.startswith(bucket.SCHEME):
+        return kept
+    page = await asyncio.to_thread(bucket.get, kept)
+    if page is None:
+        log.warning("the page is no longer in the bucket: %s", kept)
+    return page
+
+
 def _read(task: Task, packed: str) -> ReadResult:
     return SOURCES[task.source].read(task, unpack(packed))
 
@@ -84,7 +114,7 @@ def _read(task: Task, packed: str) -> ReadResult:
 class Reread:
     read: int = 0
     refused: Counter[str] = field(default_factory=Counter)  # failure class → pages still not read
-    without_page: int = 0  # dead for another reason, or over the limit: for requeue-dead
+    without_page: int = 0  # dead for another reason, over the limit or gone from the bucket: for requeue-dead
 
 
 async def reread(redis: Redis, queue: Queue, run: str, only: str | None = None) -> Reread:
@@ -96,7 +126,7 @@ async def reread(redis: Redis, queue: Queue, run: str, only: str | None = None) 
     for key, record in (await queue.dead(run)).items():
         if only and failure_class(record["reason"]) != only:
             continue
-        packed = await queue.kept_page(run, key)
+        packed = await fetch(queue, run, key)
         if packed is None:
             result.without_page += 1
             continue

@@ -19,6 +19,13 @@ groups:
         annotations:
           summary: "{{ $labels.kind }} pages no longer read: UnknownStructure"
 
+      # The pages are in Redis meanwhile, up to FLEET_KEPT_PAGES_MB a run, and no more than that.
+      - alert: FleetBucketFailing
+        expr: sum(increase(fleet_bucket_errors_total[15m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "The bucket did not take {{ $value | humanize }} refused pages in 15 minutes"
+
       # Some 429s are the pace learning the limit. More than one in ten answers, for 10 minutes, is a
       # site that keeps refusing.
       - alert: FleetRateLimited

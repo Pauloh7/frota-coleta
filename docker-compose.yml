@@ -1,5 +1,12 @@
 name: scraping-fleet
 
+x-bucket: &bucket  # local development only
+  FLEET_S3_BUCKET: fleet
+  AWS_ENDPOINT_URL_S3: http://s3:8333  # without this line, boto3 goes to AWS
+  AWS_ACCESS_KEY_ID: fleet
+  AWS_SECRET_ACCESS_KEY: fleet-local
+  AWS_DEFAULT_REGION: us-east-1
+
 services:
   redis:
     image: redis:7-alpine
@@ -20,6 +27,24 @@ services:
       interval: 2s
       retries: 60
 
+  # The pages the readers refuse (fleet/bucket.py), in a server that speaks the API of S3.
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    command: ["mini", "-dir=/data"]
+    environment: { AWS_ACCESS_KEY_ID: fleet, AWS_SECRET_ACCESS_KEY: fleet-local }
+    volumes: ["s3-data:/data"]
+    ports: ["127.0.0.1:8333:8333"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8333/healthz"]
+      interval: 2s
+      retries: 60
+
+  bucket:  # creates it, with the rule that deletes each page after 30 days, and ends
+    build: .
+    command: ["python", "-m", "fleet", "bucket"]
+    depends_on: { s3: { condition: service_healthy } }
+    environment: *bucket
+
   target:
     build: .
     command: ["python", "-m", "uvicorn", "target_site.app:app", "--host", "0.0.0.0", "--port", "8001", "--log-level", "warning"]
@@ -30,10 +55,14 @@ services:
 
   worker:
     build: .
-    depends_on: [redis, target]
+    depends_on:
+      redis: { condition: service_started }
+      target: { condition: service_started }
+      bucket: { condition: service_completed_successfully }
     restart: unless-stopped  # a worker exits when Redis goes away
     stop_grace_period: 30s  # longer than FLEET_SHUTDOWN_GRACE_S
     environment:
+      <<: *bucket
       FLEET_REDIS_URL: redis://redis:6379/0
       FLEET_DATABASE_URL: "mysql+pymysql://fleet:fleet@mysql:3306/fleet?charset=utf8mb4"  # migrate, store, seed-missing
       FLEET_METRICS_PORT: "9100"
@@ -47,10 +76,13 @@ services:
   # The browser lane: Chromium, for the pages a source can only read in a browser.
   worker-browser:
     build: { context: ., target: browser }
-    depends_on: [redis]
+    depends_on:
+      redis: { condition: service_started }
+      bucket: { condition: service_completed_successfully }
     restart: unless-stopped
     stop_grace_period: 30s
     environment:
+      <<: *bucket
       FLEET_REDIS_URL: redis://redis:6379/0
       FLEET_METRICS_PORT: "9100"
       FLEET_PROXIES: "${FLEET_PROXIES:-}"
@@ -81,4 +113,5 @@ services:
     ports: ["3001:3000"]
 
 volumes:
+  s3-data:
   mysql-data:

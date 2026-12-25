@@ -45,6 +45,8 @@ class Config:
     # How much of the pages the readers refused each run keeps in Redis, compressed, for `fleet reread`
     # (kept.py). 0 = none.
     kept_pages_mb: int = 64
+    # With a bucket, those pages go there and Redis only has their addresses (bucket.py).
+    s3_bucket: str = ""
     # Where finished runs are stored (any SQLAlchemy URL; tested with MySQL and SQLite).
     database_url: str = ""
     concurrency: int = 8
@@ -80,6 +82,7 @@ class Config:
             shutdown_grace_s=_float("FLEET_SHUTDOWN_GRACE_S", cls.shutdown_grace_s),
             run_ttl_s=_float("FLEET_RUN_TTL_S", cls.run_ttl_s),
             kept_pages_mb=_int("FLEET_KEPT_PAGES_MB", cls.kept_pages_mb),
+            s3_bucket=os.environ.get("FLEET_S3_BUCKET", cls.s3_bucket),
             database_url=os.environ.get("FLEET_DATABASE_URL", cls.database_url),
             concurrency=_int("FLEET_CONCURRENCY", cls.concurrency),
             timeout_s=_float("FLEET_TIMEOUT_S", cls.timeout_s),

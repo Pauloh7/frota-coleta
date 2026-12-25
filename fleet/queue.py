@@ -25,7 +25,8 @@ without it never gets a page that needs it.
                            can repeat without breaking the count if two copies of the same
                            task finish.
   - `fleet:run:{id}:dead`  task → reason and the task itself, for the ones we gave up on
-  - `fleet:run:{id}:pages` task → the page its reader refused (kept.py). `kept_bytes`, in `meta`, is their size
+  - `fleet:run:{id}:pages` task → the page its reader refused, or its address in the bucket (kept.py).
+                           `kept_bytes`, in `meta`, is their size here
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ LANES = ("http", "browser")
 STREAM = "fleet:tasks"  # of the http lane; streams() gives each lane's
 SCHEDULED = "fleet:scheduled"
 RUNS = "fleet:runs"
+NO_LIMIT = 2**53  # the largest whole number a Lua script tells from the next one
 POLL_S = 0.05  # how long a claim waits, at most, before it looks for new tasks
 
 # Every key a run may have. Purging a run deletes them all at once: a verdict over half of
@@ -460,10 +462,15 @@ class Queue:
             await self.r.zadd(RUNS, {run: time.time()})
         return count
 
-    async def keep_page(self, task: Task, page: str, max_bytes: int) -> bool:
-        """Keeps the page a task is about to die with (kept.py). False if the run has no room left for it."""
+    async def keep_page(self, task: Task, page: str, max_bytes: int | None = None) -> bool:
+        """Keeps the page a task is about to die with, or its address (kept.py).
+
+        False if the run has no room left for it. An address takes none, so it comes without a limit.
+        """
         keys = [run_key(task.run, "pages"), run_key(task.run, "meta")]
-        return bool(await self._keep_page(keys=keys, args=[task.key(), page, max_bytes]))
+        return bool(
+            await self._keep_page(keys=keys, args=[task.key(), page, NO_LIMIT if max_bytes is None else max_bytes])
+        )
 
     async def kept_page(self, run: str, key: str) -> str | None:
         return await self.r.hget(run_key(run, "pages"), key)

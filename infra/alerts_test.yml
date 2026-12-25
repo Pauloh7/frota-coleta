@@ -53,6 +53,19 @@ tests:
           - exp_labels: { domain: b.example, severity: warning }
             exp_annotations: { summary: "b.example refuses 20% of the requests with 429" }
 
+  - name: a bucket that does not answer
+    interval: 1m
+    input_series:
+      - { series: "fleet_bucket_errors_total", values: "0x10 4x30" }
+    alert_rule_test:
+      - { eval_time: 9m, alertname: FleetBucketFailing, exp_alerts: [] }
+      - eval_time: 15m
+        alertname: FleetBucketFailing
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: "The bucket did not take 4 refused pages in 15 minutes" }
+      - { eval_time: 30m, alertname: FleetBucketFailing, exp_alerts: [] }
+
   - name: work that does not move
     interval: 1m
     input_series:

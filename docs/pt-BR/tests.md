@@ -2,13 +2,13 @@
 
 # Testes
 
-`pytest -n 5`: 395 testes, que levam cerca de um minuto (25/12/2026). Usam um Redis em memória, e os de
+`pytest -n 5`: 417 testes, que levam de um a dois minutos (25/12/2026). Usam um Redis em memória, e os de
 navegador precisam de `playwright install --only-shell chromium`.
 Com `TEST_REDIS_URL`, os de fila e os de ponta a ponta rodam contra um servidor de verdade,
 cujo banco é **apagado** antes de cada teste. O [CI](../../.github/workflows/ci.yml) faz os dois, e
 também sobe a frota no compose com falhas ligadas e num cluster kind com KEDA, e exige
 veredito `ok` nos dois. Ele para se os testes cobrirem menos de 88% do pacote (92% em
-25/12/2026, linhas e desvios; os comandos do `cli.py` são os menos cobertos, com 62%). O CI também confere os tipos do pacote com mypy e testa as regras de alerta
+25/12/2026, linhas e desvios; os comandos do `cli.py` são os menos cobertos, com 68%). O CI também confere os tipos do pacote com mypy e testa as regras de alerta
 com `promtool test rules` ([`infra/alerts_test.yml`](../../infra/alerts_test.yml)): cada regra dispara
 quando deve e fica quieta logo antes.
 
@@ -29,6 +29,10 @@ quando deve e fica quieta logo antes.
   leitor que não conhece o rótulo são salvas, aceitas quando ele é corrigido e recusadas de novo se a correção é desfeita.
   Campo lido diferente é percebido; recusa e leitura vazia nunca são aceitas; salvar de novo mantém o que foi editado à
   mão. Os casos em `cases/` e `tests/data/cases/` também são conferidos aqui; o repositório ainda não tem nenhum.
+- **Páginas recusadas num bucket** ([`tests/test_bucket.py`](../../tests/test_bucket.py)), no moto aqui e no SeaweedFS com
+  `TEST_S3_ENDPOINT`: a execução termina `ok` com as páginas lidas do bucket. Com ele fora do ar, inexistente ou recusando a
+  chave, a página fica no Redis e é contada. Bucket fora do ar na volta é erro, não página que falta, e nada muda na
+  execução; objeto cortado ou danificado também é erro. A preparação não mexe nas regras dos outros.
 - **Fila e ritmo** ([`tests/test_queue.py`](../../tests/test_queue.py)): não publicar a mesma
   URL duas vezes; tarefa reagendada só volta depois da espera; tarefa de worker morto
   volta para outro; reserva renovada não, e renovar nunca toma a tarefa de volta; workers

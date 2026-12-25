@@ -1,5 +1,5 @@
 # Two images from one file. The default, the last stage, has no browser. `--target browser` adds
-# Chromium, for the workers of the browser lane (fleet/queue.py): 1.1 GB against about 290 MB, so
+# Chromium, for the workers of the browser lane (fleet/queue.py): 1.1 GB against about 320 MB, so
 # only those workers pay for it.
 FROM python:3.12-slim AS base
 

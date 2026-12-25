@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import threading
 import time
+import uuid
 from contextlib import contextmanager
 
 import fakeredis
@@ -11,7 +12,7 @@ import uvicorn
 from redis.asyncio import Redis
 from sqlalchemy import create_engine, text
 
-from fleet import storage
+from fleet import bucket, storage
 from target_site.app import Faults, create_app
 
 
@@ -25,6 +26,35 @@ async def redis():
         r = fakeredis.FakeAsyncRedis(decode_responses=True)
     yield r
     await r.aclose()
+
+
+@pytest.fixture(scope="session")
+def s3_server():
+    """The address of an S3 in this process (moto), or of a real server with TEST_S3_ENDPOINT."""
+    if url := os.environ.get("TEST_S3_ENDPOINT"):
+        yield url
+        return
+    from moto.server import ThreadedMotoServer
+
+    server = ThreadedMotoServer(ip_address="127.0.0.1", port=0, verbose=False)
+    server.start()
+    host, port = server.get_host_and_port()
+    yield f"http://{host}:{port}"
+    server.stop()
+
+
+@pytest.fixture
+def s3(s3_server, monkeypatch):
+    """The name of a new bucket on that server, which the fleet's own setup created."""
+    monkeypatch.setenv("AWS_ENDPOINT_URL_S3", s3_server)
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "fleet")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "fleet-local")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    bucket.client.cache_clear()
+    name = f"fleet-test-{uuid.uuid4().hex[:12]}"
+    assert bucket.setup(name, 30)
+    yield name
+    bucket.client.cache_clear()
 
 
 @pytest.fixture

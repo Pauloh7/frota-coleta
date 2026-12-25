@@ -2,13 +2,13 @@
 
 # Tests
 
-`pytest -n 5`: 395 tests, about a minute (25/12/2026). They use an in-memory Redis, and the ones with a
+`pytest -n 5`: 417 tests, one to two minutes (25/12/2026). They use an in-memory Redis, and the ones with a
 browser need `playwright install --only-shell chromium`. With
 `TEST_REDIS_URL`, the queue and end-to-end ones run against a real server, whose database is
 **erased** before each test. [CI](../.github/workflows/ci.yml) does both, and also starts the
 fleet on compose with faults switched on and on a kind cluster with KEDA, and requires an
 `ok` verdict in both. It stops if the tests cover less than 88% of the package (92% on 25/12/2026, lines and
-branches; the commands in `cli.py` are the least covered, at 62%). CI also type-checks the package with mypy and tests the alert rules with
+branches; the commands in `cli.py` are the least covered, at 68%). CI also type-checks the package with mypy and tests the alert rules with
 `promtool test rules` ([`infra/alerts_test.yml`](../infra/alerts_test.yml)): each rule fires when it
 should and stays quiet just before.
 
@@ -29,6 +29,10 @@ should and stays quiet just before.
   does not know the label are saved, accepted once it is fixed, and refused again if the fix is undone. A field read
   differently is noticed; a refusal and an empty reading are never accepted; saving again keeps what was edited by
   hand. The cases in `cases/` and `tests/data/cases/` are checked here too; the repository has none yet.
+- **Refused pages in a bucket** ([`tests/test_bucket.py`](../tests/test_bucket.py)), on moto here and on SeaweedFS with
+  `TEST_S3_ENDPOINT`: the run ends `ok` with the pages read from the bucket. With the bucket down, missing or refusing the
+  key, the page stays in Redis and is counted. A bucket down on the way back is an error, not a page missing, and nothing
+  changes in the run; an object cut short or damaged is an error too. The setup leaves the rules of others.
 - **Queue and pacing** ([`tests/test_queue.py`](../tests/test_queue.py)): the same URL is not
   published twice; a rescheduled task only comes back after its wait; a dead worker's task
   goes to another; a renewed claim does not, and renewing never steals a task back;

@@ -59,17 +59,19 @@ type of work is a group, and the count the API gives per type must equal what th
 - **Retries only for what is transient**: a network error comes back later; an unknown layout stops
   at once, for someone to look.
 - **A browser only when needed** (Playwright): each source says which pages ask for one. Those go to a
-  lane of their own, served by an image with Chromium (1.12 GB), while the rest runs on one without it
-  (286 MB). It waits for the same turns as everything else and says it is a browser without a window.
+  lane of their own, served by an image with Chromium (1.15 GB), while the rest runs on one without it
+  (323 MB). It waits for the same turns as everything else and says it is a browser without a window.
 - **Proxies**, if you have them: one that fails is left alone for a while, a site that is down does not
   count against it, and nothing goes out without one. They do not make the fleet ask for more.
 - **A verdict**: announced = listed = read = independent check. Anything else is `incomplete`,
   `suspect` or `error`, with the reason.
 - **Autoscaling on Kubernetes** (KEDA): from zero to 8 workers by the work left, and from zero to 2
   with a browser by the listings left.
+- **The pages it could not read, kept**: in Redis or in an S3 bucket. The fixed reader reads them without asking the site,
+  and they can become [test cases](docs/running.md).
 - **History in MySQL**: every version of each item, and only the missing days are collected.
 - **Metrics and alerts** in Prometheus and Grafana, with each alert rule tested; **a trace per task**
-  (OpenTelemetry, in Jaeger); 378 tests, some on real Redis, MySQL and Chromium, and mypy, in
+  (OpenTelemetry, in Jaeger); 417 tests, some on real Redis, MySQL, S3 (SeaweedFS) and Chromium, and mypy, in
   [CI](.github/workflows/ci.yml).
 
 ![Grafana during a run: about 40 requests per second, the queue rising to 4,000 tasks and falling to zero, and the pages that came blocked or incomplete.](docs/img/grafana.png)

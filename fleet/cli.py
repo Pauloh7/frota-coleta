@@ -10,6 +10,7 @@ python -m fleet reread <run> [--only UnknownStructure]          reads again the 
                                                                 without asking the site
 python -m fleet cases save <run> [--only UnknownStructure]      writes those pages to cases/, as test cases
 python -m fleet cases check [--accept]                          what the readers read in the saved cases
+python -m fleet bucket [--days 30]                              creates the S3 bucket those pages may go to
 python -m fleet requeue-dead <run> [--only UnknownStructure]    tries the dead tasks again, on the site
 python -m fleet migrate                                         creates or updates the tables
 python -m fleet store [<run> ...]                               finished runs, Redis → database
@@ -47,7 +48,7 @@ from prometheus_client import start_http_server
 from redis.asyncio import Redis
 from sqlalchemy import Engine, create_engine
 
-from . import archive, cases, daily, halfway, kept, page, state, storage, tracing
+from . import archive, bucket, cases, daily, halfway, kept, page, state, storage, tracing
 from .browser import Browser
 from .config import Config
 from .fetcher import HttpFetcher
@@ -256,9 +257,14 @@ async def _reread(config: Config, run_id: str, only: str | None) -> int:
         print(f"run not found: {run_id}", file=sys.stderr)
         await r.aclose()
         return 1
-    result = await kept.reread(r, queue, run_id, only)
-    left = await queue.open_count(run_id)
-    await r.aclose()
+    try:
+        result = await kept.reread(r, queue, run_id, only)
+    except bucket.BucketError as e:
+        print(f"stopped, the bucket failed; what was read until then counts: {e}", file=sys.stderr)
+        return 1
+    finally:
+        left = await queue.open_count(run_id)
+        await r.aclose()
     print(f"{result.read} pages read, without asking the site")
     for cls, n in result.refused.most_common():
         print(f"{n} still not read: {cls}")
@@ -272,8 +278,13 @@ async def _reread(config: Config, run_id: str, only: str | None) -> int:
 async def _save_cases(config: Config, run_id: str, only: str | None, folder: Path) -> int:
     r = _redis(config)
     found = await r.exists(run_key(run_id, "meta"))
-    saved = await cases.save(Queue(r), run_id, folder, only)
-    await r.aclose()
+    try:
+        saved = await cases.save(Queue(r), run_id, folder, only)
+    except bucket.BucketError as e:
+        print(f"stopped, the bucket failed; the pages saved until then are in {folder}: {e}", file=sys.stderr)
+        return 1
+    finally:
+        await r.aclose()
     if not found:
         print(f"run not found: {run_id}", file=sys.stderr)
         return 1
@@ -295,6 +306,18 @@ def _check_cases(folder: Path, accept: bool) -> int:
     if not checked:
         print(f"no cases in {folder}", file=sys.stderr)
     return 0 if checked and all(c.status == "ok" for c in checked) else 1
+
+
+def _bucket(config: Config, days: int) -> int:
+    if not config.s3_bucket:
+        sys.exit("FLEET_S3_BUCKET is not set")
+    try:
+        created = bucket.setup(config.s3_bucket, days)
+    except bucket.BucketError as e:
+        print(e, file=sys.stderr)
+        return 1
+    print(f"{config.s3_bucket}: {'created' if created else 'already there'}, each page goes after {days} days")
+    return 0
 
 
 def _start_target(faults_json: str, count: int) -> tuple[str, Any]:
@@ -368,6 +391,8 @@ def main(argv: list[str] | None = None) -> int:
     for p in (rr, q, cs):
         p.add_argument("run")
         p.add_argument("--only", metavar="CLASS", help="only this failure class, e.g. UnknownStructure")
+    bu = sub.add_parser("bucket", help="create the S3 bucket for the refused pages, and the rule that empties it")
+    bu.add_argument("--days", type=int, default=30, help="how long each page stays (default 30)")
     sub.add_parser("migrate", help="create or update the database tables")
     st = sub.add_parser("store", help="store finished runs in the database (all of them by default)")
     st.add_argument("run", nargs="*")
@@ -433,6 +458,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "verify":
         return asyncio.run(_verify(config, args.run, args.out))
+    if args.command == "bucket":
+        return _bucket(config, args.days)
     if args.command == "migrate":
         storage.migrate(_engine(config))
         return 0

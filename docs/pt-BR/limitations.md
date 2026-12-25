@@ -15,6 +15,9 @@
   mas o de uma máquina perdida, ou parada pelo GitHub, recomeça do último ponto salvo.
 - O `reread` e o `cases save` precisam do Redis da execução. O workflow diário começa com um vazio, e as páginas de um dia que falhou lá
   se perdem com ele: elas citam pessoas, algumas com CPF, então não são publicadas. O dia é coletado de novo.
+- O bucket foi testado no moto e no SeaweedFS, nunca na AWS: as permissões, o custo e a exclusão depois de 30 dias não foram
+  vistos funcionando. O SeaweedFS cria um bucket que não existe, sem a regra; a AWS recusa a página, que fica no Redis. Os
+  manifestos do Kubernetes e o workflow diário não usam bucket.
 - O GitHub atrasa as execuções agendadas: a primeira, marcada para as 04:37 de 22/12/2026, foi criada às
   12:16. O vigia que avisa quando nenhuma agendada começou também é agendado pelo GitHub.
 - Os manifestos do Kubernetes não têm banco de dados, nem Prometheus, nem Grafana: os pods expõem `/metrics` e têm

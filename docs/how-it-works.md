@@ -30,7 +30,7 @@
   site on pause does not stop the others. In each worker only one slot at a time looks for work.
 - **Lanes**: a task that needs a browser goes to `fleet:tasks:browser`, any other to `fleet:tasks`,
   and its retries stay in its lane. A worker serves the lanes in `FLEET_LANES`. The light image
-  (286 MB, no Playwright) serves `http`; the browser image (1.12 GB, with Chromium) serves `browser`
+  (323 MB, no Playwright) serves `http`; the browser image (1.15 GB, with Chromium) serves `browser`
   (both built on 21/12/2026). So each group scales by its own work, and a pod of 1 GB of memory is
   only up while there are listings to walk.
 - **Retries** ([`fleet/worker.py`](../fleet/worker.py)): network errors, 5xx, incomplete
@@ -44,6 +44,9 @@
 - **Kept pages** ([`fleet/kept.py`](../fleet/kept.py)): when a task dies because the reader refused the page, the
   page stays in Redis with the run, without its cookies. `fleet reread` gives it to the fixed reader, and the
   result goes through the same verdict. A block page is not kept: the content is not in it.
+  With a bucket ([`fleet/bucket.py`](../fleet/bucket.py)) the page goes to S3 and Redis has its address. If the bucket fails,
+  the page stays in Redis and an alert says so. If it fails when the page is read back, `reread` stops with an error: only
+  an answer that the object does not exist counts as a page that is gone.
   `fleet cases` ([`fleet/cases.py`](../fleet/cases.py)) saves those pages as files, to test the reader against them
   from then on.
 - **Shutdown**: on SIGTERM a worker takes nothing new, has `FLEET_SHUTDOWN_GRACE_S` to finish

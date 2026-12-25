@@ -48,9 +48,17 @@ jobs:
       # The Lua scripts and the stream commands, against the server the fleet really uses.
       # Without -n: the tests share one database, erased before each of them.
       - name: Tests with a real Redis
-        run: pytest tests/test_queue.py tests/test_sites.py tests/test_end_to_end.py tests/test_sigpub_end_to_end.py tests/test_daily.py tests/test_halfway.py tests/test_proxies.py tests/test_kept.py tests/test_cases.py
+        run: pytest tests/test_queue.py tests/test_sites.py tests/test_end_to_end.py tests/test_sigpub_end_to_end.py tests/test_daily.py tests/test_halfway.py tests/test_proxies.py tests/test_kept.py tests/test_cases.py tests/test_bucket.py
         env:
           TEST_REDIS_URL: redis://127.0.0.1:6379/0
+      # moto, in the tests above, takes any key; this server checks them. A service cannot be given a command.
+      - name: Tests with a real S3 server (SeaweedFS)
+        run: |
+          docker run -d --name s3 -p 127.0.0.1:8333:8333 -e AWS_ACCESS_KEY_ID=fleet -e AWS_SECRET_ACCESS_KEY=fleet-local chrislusf/seaweedfs:4.59 mini -dir=/data
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8333/healthz
+          pytest tests/test_bucket.py || { docker logs --tail 100 s3; exit 1; }
+        env:
+          TEST_S3_ENDPOINT: http://127.0.0.1:8333
       - name: Tests with a real MySQL
         run: pytest tests/test_storage.py tests/test_daily.py
         env:
@@ -67,6 +75,14 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker compose up -d --build --wait redis mysql target worker
       - run: curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8001/_state
+      - name: The worker writes to the bucket and reads from it
+        run: |
+          docker compose run --rm --no-deps -T worker python -c '
+          from fleet import bucket
+          from fleet.config import Config
+          address = bucket.put(Config.from_env().s3_bucket, "refused/ci", "a page")
+          assert bucket.get(address) == "a page", address
+          print(address)'
       - name: Collect with faults on; the verdict must be ok
         run: |
           run=$(docker compose run --rm --no-deps -T worker python -m fleet seed notices http://target:8001/notices)

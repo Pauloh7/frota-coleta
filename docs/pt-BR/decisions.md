@@ -76,7 +76,7 @@ diário, a planilha do portal da Carolina do Norte), os ids dela também têm de
 ## Navegador só para o que precisa dele
 
 A listagem da Carolina do Norte só aparece num navegador. Essas tarefas vão para uma faixa própria, com imagem
-própria: 1,12 GB, contra 286 MB da leve. Os detalhes e os anexos do mesmo portal vão por HTTP puro.
+própria: 1,15 GB, contra 323 MB da leve. Os detalhes e os anexos do mesmo portal vão por HTTP puro.
 
 **O custo:** duas imagens e dois deployments para manter.
 
@@ -103,7 +103,7 @@ As partes que eu mudaria, na ordem em que espero que pesem. Nada disto foi const
 
 1. **Redis com réplica e troca automática**, porque hoje ele é um ponto único.
 2. **Todas as páginas cruas num armazenamento de objetos.** Hoje só são guardadas as que um leitor recusou, no
-   Redis e enquanto a execução existir (`fleet reread`). Guardar todas permitiria também reler o que foi lido errado.
+   Redis ou num bucket (`fleet reread`). Guardar todas permitiria também reler o que foi lido errado.
 3. **Itens no banco durante a execução.** Hoje eles ficam no Redis até o veredito, e a memória dele é o limite
    de uma execução.
 4. **Um dono e um alerta para cada fonte**, porque com centenas de sites sempre há algum layout mudando.
